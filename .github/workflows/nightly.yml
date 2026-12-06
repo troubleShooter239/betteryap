@@ -77,6 +77,10 @@ jobs:
       # The AppImage's binary as an Arch package, in an Arch container.
       - run: scripts/package-arch
         if: matrix.arch == 'x86_64'
+      - name: Install AppImage runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglib2.0-0t64 libpulse0
       - name: Smoke-test the AppImage
         run: |
           "target/dist/linux/Yapfast-$VERSION-$RELEASE_ARCH.AppImage" --appimage-extract-and-run --smoke-test

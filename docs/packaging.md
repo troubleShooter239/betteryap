@@ -178,7 +178,8 @@ run on one commit a tag of its own. `scripts/set-version` writes that version
 into `Cargo.toml` and `Cargo.lock` before building, so the app reports it and
 the packages and `SOURCE.txt` name it. Linux runners of each architecture run
 `scripts/build-appimage` for the x86_64 and aarch64 AppImages, start each
-with `--smoke-test`, and the x86_64 one runs `scripts/package-arch`. The
+with `--smoke-test` after installing the host GLib and PulseAudio libraries,
+and the x86_64 one runs `scripts/package-arch`. The
 Linux build has no cache: it compiles in the Nix sandbox, which can't reach
 one. Two more jobs run `scripts/build-windows` in the x64 and ARM64 Windows
 shells, with cargo-xwin's MSVC files and the compiled Rust dependencies
