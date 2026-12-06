@@ -1,6 +1,6 @@
 //! The local user's Unix socket, with locked, identity-checked cleanup.
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use std::{
     fs::{File, Metadata},
     io,
