@@ -66,8 +66,9 @@ nix develop path:./nix#windows --command scripts/build-windows
 nix develop path:./nix#windows-arm64 --command scripts/build-windows
 ```
 
-The x64 cross-build uses cargo-xwin with clang-cl. The ARM64 cross-build uses
-unwrapped Clang with GNU-style flags for `ring` and the MSVC SDK from cargo-xwin.
+The x64 cross-build uses cargo-xwin with clang-cl. ARM64 uses unwrapped Clang
+with GNU-style flags for C crates such as `ring`, and clang-cl for C++ and
+AWS-LC. Both drivers use the MSVC SDK from cargo-xwin.
 
 `target/dist/discord` then holds `Yapfast-VERSION-windows-x64.zip`, the
 per-user installer `Yapfast-VERSION-windows-x64-setup.exe`, and

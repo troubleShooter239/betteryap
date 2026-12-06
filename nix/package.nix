@@ -15,6 +15,9 @@ let
   # glibc 2.43 and 2.44 changed the default versions of these libm symbols.
   # Tail-call their compatibility versions to keep the AppImage's ABI floor.
   isAarch64 = pkgs.stdenv.hostPlatform.isAarch64;
+  aarch64Linker = pkgs.writeShellScript "yapfast-linker" ''
+    exec ${llvmPackages.clang}/bin/clang --ld-path=${llvmPackages.lld}/bin/ld.lld "$@"
+  '';
   libmCompatVersion = if isAarch64 then "GLIBC_2.17" else "GLIBC_2.2.5";
   libmTailCall = symbol: if isAarch64 then "b ${symbol}" else "jmp ${symbol}@PLT";
   libmSymbols = [ "acosf" "acoshf" "asinf" "atan2f" "cosh" "coshf" "log10f" "sinh" "sinhf" ];
@@ -55,6 +58,11 @@ rustPlatform.buildRustPackage {
   };
   buildNoDefaultFeatures = true;
   buildFeatures = features;
+  # Override the GCC linker supplied by the Rust build hook on ARM64.
+  cargoBuildFlags = lib.optionals isAarch64 [
+    "--config"
+    ''target.aarch64-unknown-linux-gnu.linker="${aarch64Linker}"''
+  ];
   nativeBuildInputs = with pkgs; [
     pkg-config cmake llvmPackages.clang llvmPackages.llvm protobuf
     # Assembles x264's x86-64 code (vendor/x264-src).
@@ -75,11 +83,6 @@ rustPlatform.buildRustPackage {
     CXX = "clang++";
     PROTOC = "${pkgs.protobuf}/bin/protoc";
     LK_CUSTOM_WEBRTC = "${native.webrtc}";
-  }
-  // lib.optionalAttrs isAarch64 {
-    # lld links the ARM64 libwebrtc archive; see .cargo/config.toml.
-    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER = "${llvmPackages.clang}/bin/clang";
-    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=--ld-path=${llvmPackages.lld}/bin/ld.lld";
   }
   // lib.optionalAttrs (commit != "") { YAPFAST_COMMIT = commit; }
   // lib.optionalAttrs (date != "") { YAPFAST_COMMIT_DATE = date; }

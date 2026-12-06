@@ -154,6 +154,7 @@ unsafe extern "C" {
         keyframe: c_int,
         is_key: *mut c_int,
     ) -> c_long;
+    #[cfg(not(target_os = "macos"))]
     fn yapfast_hwenc_error(code: c_int, report: *mut std::ffi::c_char, size: usize);
     fn yapfast_hwenc_drain(encoder: *mut Raw, out: *mut c_uchar, capacity: usize) -> c_long;
     fn yapfast_hwenc_set_bitrate(encoder: *mut Raw, kbps: c_uint) -> c_int;
@@ -423,7 +424,7 @@ impl Encoder {
             )
         };
         match written {
-            #[cfg(hwenc)]
+            #[cfg(all(hwenc, not(target_os = "macos")))]
             ..0 if self.hardware() => {
                 let mut report = [0; 256];
                 // SAFETY: the buffer is writable, and the native encoder's

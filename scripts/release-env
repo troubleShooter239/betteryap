@@ -10,6 +10,7 @@ yapfast_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 yapfast_maps=("$HOME=/home" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$yapfast_root=/yapfast")
 yapfast_rust=()
 yapfast_c=()
+yapfast_cl=()
 for map in "${yapfast_maps[@]}"; do
   yapfast_rust+=("--remap-path-prefix=$map")
   yapfast_c+=("-ffile-prefix-map=$map")
@@ -18,10 +19,7 @@ case "$yapfast_release_target" in
   x86_64-pc-windows-msvc|aarch64-pc-windows-msvc)
     # Match LiveKit's Windows runtime linkage, as .cargo/config.toml does.
     yapfast_rust=(-Ctarget-feature=+crt-static "${yapfast_rust[@]}")
-    # ring selects the GNU-style Clang driver on Windows ARM64.
-    if [[ "$yapfast_release_target" == x86_64-pc-windows-msvc ]]; then
-      yapfast_c=("${yapfast_c[@]/#//clang:}")
-    fi ;;
+    yapfast_cl=("${yapfast_c[@]/#//clang:}") ;;
   x86_64-unknown-linux-gnu | x86_64-apple-darwin | aarch64-apple-darwin) ;;
   aarch64-unknown-linux-gnu)
     yapfast_rust+=("-Clink-arg=-fuse-ld=lld") ;;
@@ -37,26 +35,25 @@ yapfast_cflags="CFLAGS_$yapfast_target_flags" yapfast_cxxflags="CXXFLAGS_$yapfas
 if [[ "$yapfast_release_target" == *-windows-msvc ]]; then
   yapfast_xwin_env=$(cargo xwin env --target "$yapfast_release_target" --cross-compiler clang-cl) || return
   eval "$yapfast_xwin_env"
+  # cargo-xwin configures C++ for clang-cl, including /EHsc.
+  export "$yapfast_cxxflags=${!yapfast_cxxflags:-} ${yapfast_cl[*]}"
   if [[ "$yapfast_release_target" == aarch64-pc-windows-msvc ]]; then
-    # AWS-LC selects clang-cl for this target, so keep its SDK and
-    # path-remapping flags in clang-cl syntax.
-    yapfast_aws_lc_flags=("${yapfast_c[@]/#//clang:}")
+    # ring requires GNU-style Clang for C on this target. AWS-LC uses clang-cl.
     export AWS_LC_SYS_CC=clang-cl
-    export AWS_LC_SYS_CFLAGS="${!yapfast_cflags} ${yapfast_aws_lc_flags[*]}"
-    # Keep xwin's SDK and toolchain. Give cc-rs GNU-style compilers and
-    # translate xwin's clang-cl SDK include flags for those drivers.
-    export "CC_$yapfast_target_flags=clang" "CXX_$yapfast_target_flags=clang++"
+    export AWS_LC_SYS_CFLAGS="${!yapfast_cflags} ${yapfast_cl[*]}"
+    export "CC_$yapfast_target_flags=clang"
     export "$yapfast_cflags=${!yapfast_cflags//\/imsvc /-isystem }"
-    export "$yapfast_cxxflags=${!yapfast_cxxflags//\/imsvc /-isystem }"
+  else
+    yapfast_c=("${yapfast_cl[@]}")
   fi
   # thorvg-sys tells bindgen's libclang `--target=x86_64-none-elf` on every
   # cross build, which can't read the MSVC headers. bindgen adds these
   # arguments after a build script's, and Clang takes the last target.
   yapfast_bindgen="BINDGEN_EXTRA_CLANG_ARGS_$yapfast_target_flags"
   export "$yapfast_bindgen=${!yapfast_bindgen:-} --target=$yapfast_release_target"
+else
+  export "$yapfast_cxxflags=${!yapfast_cxxflags:-} ${yapfast_c[*]}"
 fi
 export "$yapfast_cflags=${!yapfast_cflags:-} ${yapfast_c[*]}"
-export "$yapfast_cxxflags=${!yapfast_cxxflags:-} ${yapfast_c[*]}"
-unset yapfast_release_target yapfast_root yapfast_maps yapfast_rust yapfast_c map \
-  yapfast_target_flags yapfast_cflags yapfast_cxxflags yapfast_bindgen yapfast_xwin_env \
-  yapfast_aws_lc_flags
+unset yapfast_release_target yapfast_root yapfast_maps yapfast_rust yapfast_c yapfast_cl map \
+  yapfast_target_flags yapfast_cflags yapfast_cxxflags yapfast_bindgen yapfast_xwin_env
