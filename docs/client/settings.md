@@ -87,11 +87,12 @@ recording. Each change is kept at once in
   a text field captures the key (but Ctrl+E a field took stays the
   field's, which opens the picker for it); chat actions wait while a dialog takes keys,
   and all built-ins rest while recording.
-- Messages: a message preview using the chosen clock and text size, link previews (hidden ones leave "A card, hidden while link
-  previews are off." where a card was the whole message), long messages
-  folding, boost gems in the member list, sharing that this account types
-  (off, the core's typing commands go nowhere), mentioning those replied
-  to and tracking taken out of links.
+- Messages: a message preview using the chosen clock and text size, link
+  previews (hidden ones leave "A card, hidden while link previews are off."
+  where a card was the whole message), default rendering of message markup,
+  long messages folding, boost gems in the member list, sharing that this
+  account types (off, the core's typing commands go nowhere), mentioning
+  those replied to and tracking taken out of links.
 - Language & Time: English is the only language in the list. Time Format offers
   Auto (the system format read at startup), 12-hour and 24-hour, with a
   Show seconds switch. Date Format selects the date order from a list. Message
