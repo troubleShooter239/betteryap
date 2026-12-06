@@ -39,6 +39,11 @@
           YAPFAST_WINDOWS_ARCH = arch;
           YAPFAST_WEBRTC_ARCHIVE_HASH = sha256;
           LIBCLANG_PATH = "${llvmPackages.libclang.lib}/lib";
+          # The Nix compiler wrapper adds host flags such as -fPIC, which
+          # Clang rejects for the Windows ARM64 target.
+          shellHook = pkgs.lib.optionalString (arch == "arm64") ''
+            export PATH="${llvmPackages.clang-unwrapped}/bin:$PATH"
+          '';
         };
     in {
       default = pkgs.mkShell ({
