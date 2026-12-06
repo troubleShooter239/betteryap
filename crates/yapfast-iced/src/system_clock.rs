@@ -14,7 +14,7 @@ fn read() -> bool {
         fn GetLocaleInfoW(locale: u32, kind: u32, buffer: *mut u16, length: i32) -> i32;
     }
     let mut pattern = [0; 128];
-    // The result is written as a NUL-terminated UTF-16 time pattern.
+    // SAFETY: The writable UTF-16 buffer holds the specified number of code units.
     let count = unsafe {
         GetLocaleInfoW(
             LOCALE_USER_DEFAULT,
@@ -65,7 +65,9 @@ fn read() -> bool {
     const SHORT_STYLE: isize = 1;
     const UTF8: u32 = 0x0800_0100;
     let mut pattern = [0; 128];
-    // The formatter owns its format string. Copy it before releasing the formatter.
+    // SAFETY: The locale and formatter are checked for null before use and
+    // released once each. The format is copied into a valid buffer while the
+    // formatter that owns it is still alive.
     let copied = unsafe {
         let locale = CFLocaleCopyCurrent();
         if locale.is_null() {
