@@ -1,6 +1,6 @@
-//! The local user's Linux socket, with locked, identity-checked cleanup.
+//! The local user's Unix socket, with locked, identity-checked cleanup.
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use std::{
     fs::{File, Metadata},
     io,
@@ -47,9 +47,8 @@ impl Socket {
     }
 
     pub(super) async fn bind(directory: &Path) -> Result<Self> {
-        let uid = std::fs::metadata("/proc/self")
-            .context("could not determine the RPC socket owner")?
-            .uid();
+        // SAFETY: geteuid takes no arguments and only reads this process's UID.
+        let uid = unsafe { libc::geteuid() };
         let mut failures = Vec::new();
         for slot in 0..10 {
             let path = directory.join(format!("discord-ipc-{slot}"));

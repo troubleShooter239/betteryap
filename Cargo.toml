@@ -127,6 +127,9 @@ windows-core = { version = "0.62", optional = true }
 yapfast-core = { path = "crates/yapfast-core", default-features = false, features = ["test-fixtures"] }
 tempfile.workspace = true
 
+[build-dependencies]
+cc = "1"
+
 [workspace.dependencies]
 anyhow = "1"
 # Message times in the local time zone.
