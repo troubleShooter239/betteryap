@@ -92,6 +92,7 @@ impl DeletePreview {
                 rgb(theme.mention),
                 rgb(theme.text),
                 rgb(theme.muted),
+                true,
                 |_| false,
             )
         });

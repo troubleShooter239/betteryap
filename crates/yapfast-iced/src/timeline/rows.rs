@@ -256,9 +256,10 @@ pub fn body_of(
     mention: u32,
     text: u32,
     muted: u32,
+    show_markup: bool,
     revealed: impl Fn(usize) -> bool,
 ) -> Laid {
-    let body = message_body(message, mention, text, muted, revealed);
+    let body = message_body(message, mention, text, muted, show_markup, revealed);
     let embeds = embed_text(message, mention);
     let cards = message
         .cards
