@@ -1,10 +1,16 @@
-# A nightly release of main, made on demand: Actions > Nightly > Run workflow.
-# It builds packages for Linux, Windows and macOS, and publishes them as a prerelease of the next minor
-# version, such as v0.2.0-nightly.20261020.5. See docs/packaging.md.
+# Builds Linux, Windows and macOS packages from dev on demand.
 name: Nightly
 
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Nightly prerelease or stable release draft
+        type: choice
+        options:
+          - nightly
+          - stable
+        default: nightly
 
 permissions:
   contents: read
@@ -14,21 +20,29 @@ concurrency:
 
 jobs:
   version:
+    if: github.ref == 'refs/heads/dev' && github.repository == 'troubleShooter239/betteryap'
     runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: main
       - id: version
+        env:
+          CHANNEL: ${{ inputs.channel }}
         run: |
           current=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-          IFS=. read -r major minor _ <<< "${current%%-*}"
-          # The run number orders nightlies of one day and keeps each tag
-          # new; the release's title names the commit.
-          echo "version=$major.$((minor + 1)).0-nightly.$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          if [[ "$CHANNEL" == stable ]]; then
+            [[ "$current" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+              echo "::error::Set a stable version with scripts/set-version and commit it on dev."
+              exit 1
+            }
+            version="$current"
+          else
+            IFS=. read -r major minor _ <<< "${current%%-*}"
+            version="$major.$((minor + 1)).0-nightly.$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   linux:
@@ -207,8 +221,7 @@ jobs:
   release:
     needs: [version, linux, windows, windows-installer, windows-arm64-smoke, macos]
     runs-on: ubuntu-26.04
-    # Holds the nightly signing key, and gives it only to runs from main.
-    environment: nightly
+    environment: ${{ inputs.channel == 'nightly' && 'nightly' || 'release' }}
     permissions:
       contents: write
     env:
@@ -223,16 +236,18 @@ jobs:
           sparse-checkout: |
             .github
             packaging/keys
-      - run: sudo apt-get install -y --no-install-recommends minisign
+      - if: inputs.channel == 'nightly'
+        run: sudo apt-get install -y --no-install-recommends minisign
       - uses: actions/download-artifact@v8
         with:
           path: dist
-      - name: Publish
-        env:
-          NIGHTLY_SIGNING_KEY: ${{ secrets.NIGHTLY_SIGNING_KEY }}
+      - name: Prepare release files
         run: |
-          # A failed request must fail the job, not leave the list empty.
-          set -o pipefail
+          existing_tag=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          if [[ -n "$existing_tag" ]]; then
+            echo "::error::Tag v$VERSION already exists."
+            exit 1
+          fi
           # The builds zip the commit's source; SOURCE.txt and each BUILD.json
           # name the one file the release carries.
           source="Yapfast-$VERSION-source.zip"
@@ -249,6 +264,17 @@ jobs:
           cp "dist/macos-arm64/Yapfast-$VERSION-macos-arm64.zip" \
              "dist/macos-x86_64/Yapfast-$VERSION-macos-x86_64.zip" release/
           (cd release && sha256sum -- * > SHA256SUMS.txt)
+      - name: Create stable draft
+        if: inputs.channel == 'stable'
+        run: |
+          gh release create "v$VERSION" release/* --draft --target "$COMMIT" \
+            --title "Yapfast $VERSION (${COMMIT:0:7})" --generate-notes
+      - name: Sign and publish nightly
+        if: inputs.channel == 'nightly'
+        env:
+          NIGHTLY_SIGNING_KEY: ${{ secrets.NIGHTLY_SIGNING_KEY }}
+        run: |
+          set -o pipefail
           # The updater installs a nightly only with the nightly key's
           # signature, naming its tag. The key has no password: the secret
           # is what guards it.
@@ -265,7 +291,7 @@ jobs:
             previous=$(gh release view --json tagName --jq .tagName || true)
           fi
           {
-            echo "A nightly build of main at $COMMIT, for testing what's coming in the next release. Expect rough edges."
+            echo "A nightly build of dev at $COMMIT, for testing what's coming in the next release. Expect rough edges."
             echo
             if [ -n "$previous" ]; then
               echo "## Changes since $previous"

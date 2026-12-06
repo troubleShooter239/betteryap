@@ -1,4 +1,4 @@
-# Maintainer: the Yapfast maintainers <https://github.com/yapfast/yapfast/issues>
+# Maintainer: the Yapfast maintainers <https://github.com/troubleShooter239/betteryap/issues>
 #
 # Builds the Discord-only release the way nix/package.nix does, with Arch's toolchain.
 
@@ -11,7 +11,7 @@ _id=io.github.yapfast.Yapfast
 _webrtc=webrtc-51ef663
 pkgdesc='Native Discord client that stays light on memory'
 arch=(x86_64)
-url='https://github.com/yapfast/yapfast'
+url='https://github.com/troubleShooter239/betteryap'
 license=(GPL-3.0-or-later)
 # The binary links glib2, libpulse, libstdc++, libgcc and glibc. Its one ld-linux entry is real: it imports
 # __tls_get_addr from the loader, which namcap reports as an unused library.
@@ -45,7 +45,7 @@ makedepends=(cargo clang cmake git llvm21 nasm pkgconf protobuf)
 # webrtc-sys compiles C++ with cc; Arch's LTO flags would leave it unlinkable.
 options=(!lto)
 source=(
-  "$pkgname::git+https://github.com/yapfast/yapfast.git#tag=v$pkgver"
+  "$pkgname::git+https://github.com/troubleShooter239/betteryap.git#tag=v$pkgver"
   "$_webrtc-linux-x64-release.zip::https://github.com/livekit/rust-sdks/releases/download/$_webrtc/webrtc-linux-x64-release.zip"
 )
 # The tag's commit holds this file, so it can't hold its own checksum; git checks the objects.

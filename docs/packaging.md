@@ -13,7 +13,7 @@ the aarch64 one an aarch64 Linux machine with Nix. Each build produces
 `Yapfast-VERSION-ARCH.AppImage`, its `.zsync` file, the source snapshot and
 `SHA256SUMS.txt`. AppImageUpdate and managers such as Gear Lever use the
 runtime's architecture-specific update information,
-`gh-releases-zsync|yapfast|yapfast|latest|Yapfast-*-ARCH.AppImage.zsync`.
+`gh-releases-zsync|troubleShooter239|betteryap|latest|Yapfast-*-ARCH.AppImage.zsync`.
 The first build compiles every dependency in the Nix sandbox; packing takes
 about 10 seconds after that.
 
@@ -127,8 +127,14 @@ before replacing an installed bundle.
 
 ## Stable releases
 
-Stable Linux and Windows packages are built on the maintainer's machines.
-After `scripts/set-version VERSION` and the release's commit, from that commit:
+Commit the result of `scripts/set-version VERSION` on `dev`. On the fork,
+open Actions, Nightly, Run workflow, select `dev` and choose `stable`.
+The workflow builds the Linux, Windows and macOS packages and creates a
+draft GitHub Release. Download its `SHA256SUMS.txt`, sign it with
+`scripts/sign-release DIR vVERSION`, upload `SHA256SUMS.txt.minisig` and
+publish the draft.
+
+To build the packages locally from the release commit:
 
 - On x86_64 Linux with Nix: `scripts/build-appimage` and
   `scripts/package-arch`, then `scripts/build-windows` in both Windows shells
@@ -155,7 +161,10 @@ In that directory run `sha256sum -- * > SHA256SUMS.txt`, then sign it
 
 ## Nightly releases
 
-A nightly of `main` builds on GitHub: Actions, Nightly, Run workflow.
+A nightly of `dev` builds on the fork. Open Actions, Nightly, Run workflow,
+select `dev` and choose `nightly`. Enable Actions on the fork if needed. GitHub
+registers this manual workflow from `.github/workflows/nightly.yml` on the
+default branch, so keep that file available there when using `main` as default.
 `.github/workflows/nightly.yml` names it after the next
 minor version, the day (UTC) and the workflow's run number, such as
 `v0.2.0-nightly.20261020.5`, and titles it as the stable releases are, with the
@@ -236,7 +245,7 @@ Discord server, each button with its mark.
 The look is off until a person turns on Check for updates, so a fresh install
 makes no request to GitHub. On, Yapfast looks when it starts and every six
 hours while it runs, with one request for the list of releases
-(`api.github.com/repos/yapfast/yapfast/releases`) that carries only
+(`api.github.com/repos/troubleShooter239/betteryap/releases`) that carries only
 `Yapfast/VERSION` as its user agent and no account or identifier. A look nobody
 asked for tells of a newer release in a notification, once for each release
 (`announced_update` in `layout.json`), unless notifications are off or the
@@ -358,7 +367,8 @@ kinds of key sign, and the app takes each only for its own releases:
   retired: without it, installs would have to be updated by hand.
 - **Nightly**, `nightly.pub`, for nightlies only. Its secret key, without a
   password, is the `NIGHTLY_SIGNING_KEY` secret of the repository's `nightly`
-  environment, which only runs from `main` may use. Whoever gets it can sign
+  environment. Restrict that environment to `dev` in the fork's Actions
+  settings. Whoever gets it can sign
   nightlies, which reach only the people who turned nightlies on.
 
 The trusted comment, which the signature covers, is `yapfast TAG
@@ -378,6 +388,13 @@ A new key is made with `minisign -G -p packaging/keys/NAME.pub -s
 a key added now signs releases only once the builds that carry it are what
 people run; a key retired from the list stops releases it signed from
 installing in builds made after.
+
+Before the fork's first release, replace the upstream public keys in
+`packaging/keys` with the fork's keys, and commit the public files on `dev`.
+Generate the nightly pair with `minisign -G -W -p packaging/keys/nightly.pub
+-s ~/.minisign/yapfast-nightly.key` and set the environment's
+`NIGHTLY_SIGNING_KEY` secret to the contents of that private file. Generate
+the stable and backup pairs without `-W` and keep their private keys offline.
 
 The tests sign with their own keys in `src/update/testdata`, without a
 password; `src/update/testdata/sign` remakes their signatures after a test

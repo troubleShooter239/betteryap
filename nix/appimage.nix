@@ -38,7 +38,7 @@ let
     }.${arch};
   };
   # Where AppImageUpdate and the AppImage managers look for a newer release.
-  updateInformation = "gh-releases-zsync|yapfast|yapfast|latest|Yapfast-*-${arch}.AppImage.zsync";
+  updateInformation = "gh-releases-zsync|troubleShooter239|betteryap|latest|Yapfast-*-${arch}.AppImage.zsync";
   # What scripts/package-linux.py adds to the release's BUILD.json.
   build = builtins.toJSON {
     glibc_floor = glibcFloor;

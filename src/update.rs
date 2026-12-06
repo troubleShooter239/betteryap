@@ -19,10 +19,11 @@ pub mod signature;
 
 /// Where Yapfast's releases are listed. Thirty reach the newest stable release
 /// behind a run of nightlies.
-const RELEASES: &str = "https://api.github.com/repos/yapfast/yapfast/releases?per_page=30";
+const RELEASES: &str =
+    "https://api.github.com/repos/troubleShooter239/betteryap/releases?per_page=30";
 
 /// Where a release's page is, for the browser to open: only this project's.
-const PAGES: &str = "https://github.com/yapfast/yapfast/releases/";
+const PAGES: &str = "https://github.com/troubleShooter239/betteryap/releases/";
 
 /// A SemVer version, as `scripts/set-version` allows them: a core of three
 /// numbers and a dotted prerelease part. Build metadata is dropped, as it
@@ -487,7 +488,7 @@ mod tests {
         Release {
             version: version(tag),
             tag: tag.into(),
-            page: format!("https://github.com/yapfast/yapfast/releases/tag/{tag}"),
+            page: format!("https://github.com/troubleShooter239/betteryap/releases/tag/{tag}"),
             assets: Vec::new(),
             notes: String::new(),
         }
@@ -574,7 +575,7 @@ mod tests {
     fn a_listing_leaves_out_drafts_and_odd_tags() {
         let json = br#"[
             {"tag_name": "v0.4.0", "draft": false, "prerelease": false,
-             "html_url": "https://github.com/yapfast/yapfast/releases/tag/v0.4.0",
+             "html_url": "https://github.com/troubleShooter239/betteryap/releases/tag/v0.4.0",
              "assets": [{"name": "SHA256SUMS.txt", "browser_download_url": "https://example.test/sums", "size": 12}]},
             {"tag_name": "v0.5.0", "draft": true, "html_url": ""},
             {"tag_name": "preview", "draft": false, "html_url": ""},
@@ -586,12 +587,12 @@ mod tests {
         assert_eq!(releases[0].assets[0].size, 12);
         assert_eq!(
             releases[0].page,
-            "https://github.com/yapfast/yapfast/releases/tag/v0.4.0"
+            "https://github.com/troubleShooter239/betteryap/releases/tag/v0.4.0"
         );
         // A page elsewhere isn't opened.
         assert_eq!(
             releases[1].page,
-            "https://github.com/yapfast/yapfast/releases/tag/v0.5.0-nightly.20261107.12"
+            "https://github.com/troubleShooter239/betteryap/releases/tag/v0.5.0-nightly.20261107.12"
         );
         assert!(parse_releases(b"{\"message\": \"rate limited\"}").is_err());
     }

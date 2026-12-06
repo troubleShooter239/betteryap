@@ -34,7 +34,7 @@ jobs:
           brew install cmake nasm protobuf
           echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >> "$GITHUB_ENV"
           echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
-      - name: Set nightly version
+      - name: Set build version
         if: inputs.version != ''
         env:
           VERSION: ${{ inputs.version }}
