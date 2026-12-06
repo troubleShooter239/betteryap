@@ -77,6 +77,14 @@ pkgs.runCommand "yapfast-appdir-${yapfast.version}" {
     name=''${pair%%:*} floor=''${pair#*:} asked=$(newest "''${pair%%:*}")
     if [ "$(printf '%s\n' "$asked" "$floor" | sort -V | tail -1)" != "$floor" ]; then
       echo "yapfast asks for $name $asked, newer than the $floor the AppImage promises" >&2
+      readelf --wide --dyn-syms "$appdir/usr/bin/yapfast" |
+        awk -v abi="$name" '$7 == "UND" && $8 ~ ("@" abi "_") { print $8 }' |
+        sort -u | while IFS= read -r symbol; do
+          version=''${symbol##*@}
+          if [ "$(printf '%s\n' "''${version#*_}" "$floor" | sort -V | tail -1)" != "$floor" ]; then
+            printf '  %s\n' "$symbol" >&2
+          fi
+        done
       exit 1
     fi
   done
