@@ -19,7 +19,7 @@ let
     exec ${llvmPackages.clang}/bin/clang --ld-path=${llvmPackages.lld}/bin/ld.lld "$@"
   '';
   libmCompatVersion = if isAarch64 then "GLIBC_2.17" else "GLIBC_2.2.5";
-  libmTailCall = symbol: if isAarch64 then "b compat_${symbol}" else "jmp compat_${symbol}@PLT";
+  libmTailCall = alias: if isAarch64 then "b ${alias}" else "jmp ${alias}@PLT";
   libmSymbols = [
     "acosf" "acoshf" "asinf" "atan2f" "cosh" "coshf" "log10f"
     "remainder" "remainderf" "sinh" "sinhf" "sqrtf"
