@@ -192,6 +192,7 @@ const GROUPS: [(&str, &[Section]); 3] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drop {
     LogLevel,
+    Animations,
     Microphone,
     Speaker,
     Camera,
