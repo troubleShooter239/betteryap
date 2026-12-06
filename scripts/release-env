@@ -38,6 +38,11 @@ if [[ "$yapfast_release_target" == *-windows-msvc ]]; then
   yapfast_xwin_env=$(cargo xwin env --target "$yapfast_release_target" --cross-compiler clang-cl) || return
   eval "$yapfast_xwin_env"
   if [[ "$yapfast_release_target" == aarch64-pc-windows-msvc ]]; then
+    # AWS-LC selects clang-cl for this target, so keep its SDK and
+    # path-remapping flags in clang-cl syntax.
+    yapfast_aws_lc_flags=("${yapfast_c[@]/#//clang:}")
+    export AWS_LC_SYS_CC=clang-cl
+    export AWS_LC_SYS_CFLAGS="${!yapfast_cflags} ${yapfast_aws_lc_flags[*]}"
     # Keep xwin's SDK and toolchain. Give cc-rs GNU-style compilers and
     # translate xwin's clang-cl SDK include flags for those drivers.
     export "CC_$yapfast_target_flags=clang" "CXX_$yapfast_target_flags=clang++"
@@ -53,4 +58,5 @@ fi
 export "$yapfast_cflags=${!yapfast_cflags:-} ${yapfast_c[*]}"
 export "$yapfast_cxxflags=${!yapfast_cxxflags:-} ${yapfast_c[*]}"
 unset yapfast_release_target yapfast_root yapfast_maps yapfast_rust yapfast_c map \
-  yapfast_target_flags yapfast_cflags yapfast_cxxflags yapfast_bindgen yapfast_xwin_env
+  yapfast_target_flags yapfast_cflags yapfast_cxxflags yapfast_bindgen yapfast_xwin_env \
+  yapfast_aws_lc_flags
