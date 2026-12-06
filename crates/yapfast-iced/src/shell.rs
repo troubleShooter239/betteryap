@@ -53,7 +53,7 @@ pub struct Shell {
     pub(crate) taskbar_unread: Option<(window::Id, u8)>,
     /// Room list revision and the count sent to the Linux launcher.
     #[cfg(target_os = "linux")]
-    pub(crate) launcher_unread: Option<(u64, i64)>,
+    pub(crate) launcher_unread: Option<(u64, u64)>,
     pub focused: bool,
     pub minimized: bool,
     pub maximized: bool,
@@ -893,17 +893,17 @@ impl App {
     }
 
     #[cfg(target_os = "linux")]
-    fn sync_launcher_unread(&mut self) -> i64 {
+    fn sync_launcher_unread(&mut self) -> u64 {
         let revision = self.client.state().list_changes;
         let (last_revision, previous) = self.shell.launcher_unread.unzip();
         let previous = previous.unwrap_or_default();
         if last_revision == Some(revision) {
             return previous;
         }
-        let count = self.desktop_unread(i64::MAX as u64) as i64;
+        let count = self.desktop_unread(i64::MAX as u64);
         self.shell.launcher_unread = Some((revision, count));
         if count != previous {
-            desktop::desktop().launcher_unread(count);
+            desktop::desktop().launcher_unread(count as i64);
         }
         count
     }
