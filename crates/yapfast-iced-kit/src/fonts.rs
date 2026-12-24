@@ -315,6 +315,9 @@ impl cosmic_text::Fallback for Fallback {
                     "Hiragino Sans GB",
                     "Arial Unicode MS",
                 ],
+                // `PlatformFallback` names Ayuthaya. Thonburi is the font
+                // macOS itself falls back to for Thai, as Discord gets.
+                Script::Thai => &["Thonburi"],
                 _ => cosmic_text::PlatformFallback.script_fallback(script, locale),
             };
         }
@@ -1716,6 +1719,28 @@ mod tests {
                     "{text} went to a face without all its characters: {:?}",
                     db.face(id).map(|face| &face.families)
                 );
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_draws_thai_in_thonburi() {
+        crate::testing::install_fonts();
+        let mut system = font_system().write().expect("font system");
+        let raw = system.raw();
+        for weight in [400, 500, 600, 700] {
+            let buffer = shape_buffer(raw, "ทั่วไป", weight, false);
+            let faces: Vec<_> = buffer
+                .layout_runs()
+                .flat_map(|run| run.glyphs)
+                .map(|glyph| (glyph.glyph_id, glyph.font_id))
+                .collect();
+            assert!(!faces.is_empty());
+            for (glyph, id) in faces {
+                assert_ne!(glyph, 0, "weight {weight}");
+                let families = &raw.db().face(id).expect("shaped face").families;
+                assert_eq!(families[0].0, "Thonburi", "weight {weight}");
             }
         }
     }
