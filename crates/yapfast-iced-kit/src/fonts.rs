@@ -173,7 +173,8 @@ pub fn install(twemoji: &'static [u8]) {
     } else {
         "en-US".into()
     };
-    let fallback = Fallback(if cfg!(target_os = "macos") {
+    let mut system = font_system().write().expect("font system");
+    let fallback: &[&str] = if cfg!(target_os = "macos") {
         &[
             FAMILY,
             TWEMOJI,
@@ -189,10 +190,12 @@ pub fn install(twemoji: &'static [u8]) {
         ]
     } else {
         &[FAMILY, TWEMOJI]
-    });
-    let mut system = font_system().write().expect("font system");
-    *system.raw() =
-        cosmic_text::FontSystem::new_with_locale_and_db_and_fallback(locale, db, fallback);
+    };
+    *system.raw() = cosmic_text::FontSystem::new_with_locale_and_db_and_fallback(
+        locale,
+        db,
+        Fallback(fallback),
+    );
 }
 
 /// The system's monospace face, as fontconfig ranks them.

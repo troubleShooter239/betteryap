@@ -814,8 +814,6 @@ impl App {
         let theme = self.themes.chosen_id();
         if target == IconTarget::Application {
             self.shell.application_icon_theme = prefs.application_icon_theme(theme);
-            desktop::desktop()
-                .set_application_icon(self.client.root(), &prefs.application_artwork(theme));
         }
         if (target == IconTarget::Tray || prefs.tray_uses_application_icon())
             && let Some(tray) = &self.shell.tray

@@ -359,6 +359,10 @@ installed them.
 
 ### macOS
 
+Yapfast is in testing on macOS 15 Sequoia and later, on both Intel and Apple
+Silicon. Follow the [macOS pull request](https://github.com/yapfast/yapfast/pull/481)
+for test builds and updates.
+
 Yapfast requires macOS 15 or newer. If your chosen release includes macOS
 packages, download `macos-arm64` for Apple Silicon (M-series) or
 `macos-x86_64` for Intel. Extract the ZIP, move `Yapfast.app` to
