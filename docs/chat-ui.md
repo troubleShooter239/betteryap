@@ -840,7 +840,8 @@ which isn't loaded (PingFangUI lives in a private framework, not
 `/System/Library/Fonts`), so Han ideographs, kana, hangul and the vertical
 bars Discord channel names put between an emoji and the name (︱) fall back to
 a macOS face the renderer can draw: Hiragino Sans or Hiragino Sans GB, Apple
-SD Gothic Neo, STHeiti's Heiti SC and Heiti TC, or Arial Unicode MS. On Linux and
+SD Gothic Neo, STHeiti's Heiti SC and Heiti TC, or Arial Unicode MS. Thai is
+drawn in Thonburi, as macOS itself falls back to. On Linux and
 Windows the font is loaded the first time the shaper can't draw it (`char_fonts` in
 `fonts.rs`): fontconfig's best match on Linux, or, when that lacks one of a
 cluster's characters, the first of its ranked list that has them all; on
