@@ -1591,7 +1591,12 @@ mod tests {
         let _fonts = fonts_guard();
         crate::testing::install_fonts();
         for text in ["тест", "てすと四谷"] {
-            let _ = shape(text, 700, true);
+            let _ = shape_buffer(
+                font_system().write().expect("font system").raw(),
+                text,
+                700,
+                true,
+            );
             load_wanted();
             let mut system = font_system().write().expect("font system");
             let raw = system.raw();
