@@ -28,6 +28,7 @@ impl Application {
             return vec![];
         };
         self.state.add_people = None;
+        self.state.ring_picker = None;
         self.state.group_edit = None;
         let mut effects = self.close_threads();
         self.state.pins = Some(Pins {
@@ -168,6 +169,7 @@ impl Application {
         if let Some(room) = room {
             self.state.pins = None;
             self.state.group_edit = None;
+            self.state.ring_picker = None;
             self.state.add_people = Some(AddPeople {
                 room,
                 ..AddPeople::default()
@@ -273,6 +275,7 @@ impl Application {
         let has_icon = group.avatar.is_some();
         self.state.pins = None;
         self.state.add_people = None;
+        self.state.ring_picker = None;
         self.state.group_edit = Some(GroupEdit {
             room,
             initial_name: name.clone(),

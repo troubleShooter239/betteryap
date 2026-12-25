@@ -1840,7 +1840,7 @@ async fn calls_in_dms() {
             .unwrap_or_default()
     };
     snapshot_where(&discord, |snapshot| in_call(snapshot) == ["Alice"]).await;
-    assert!(discord.ring(&dm).await.unwrap(), "Bob is a friend");
+    assert!(discord.ring(&dm, None).await.unwrap(), "Bob is a friend");
     snapshot_where(&discord, |snapshot| ringing(snapshot) == [bob.clone()]).await;
     snapshot_where(&discord, |snapshot| {
         in_call(snapshot) == ["Alice", "Bob"] && ringing(snapshot).is_empty()
@@ -1899,6 +1899,49 @@ async fn calls_in_dms() {
     assert_eq!(in_call(&discord.snapshots().borrow()), ["Bob"]);
     post_control(server, "/_control/hang-up", "");
     snapshot_where(&discord, |snapshot| !snapshot.voice.contains_key(&dm)).await;
+}
+
+/// In a group's call, only those chosen are rung, and one of them can stop
+/// being rung while the others go on.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
+async fn rings_some_of_a_group_and_stops() {
+    let Fixture {
+        _fake,
+        discord,
+        snapshot,
+        bob,
+        ..
+    } = Fixture::start("rings_some_of_a_group_and_stops").await;
+    let group = snapshot
+        .conversations
+        .iter()
+        .find(|conversation| conversation.group)
+        .expect("Weekend plans");
+    let (id, carol) = (
+        group.id.clone(),
+        group.members.iter().find(|user| **user != bob).unwrap(),
+    );
+    let ringing = |snapshot: &Snapshot| -> Vec<String> {
+        let group = snapshot.conversations.iter().find(|found| found.id == id);
+        let rung = group.into_iter().flat_map(|group| &group.ringing);
+        rung.map(|person| person.user_id.clone()).collect()
+    };
+    discord.join(PRIVATE, &id).await.unwrap();
+    snapshot_where(&discord, |snapshot| snapshot.voice.contains_key(&id)).await;
+    let ring = async |user: &String| {
+        discord
+            .ring(&id, Some(std::slice::from_ref(user)))
+            .await
+            .unwrap()
+    };
+    assert!(ring(carol).await);
+    snapshot_where(&discord, |snapshot| ringing(snapshot) == [carol.clone()]).await;
+    assert!(ring(&bob).await);
+    snapshot_where(&discord, |snapshot| ringing(snapshot).len() == 2).await;
+    discord.stop_ringing(&id, carol).await.unwrap();
+    snapshot_where(&discord, |snapshot| ringing(snapshot) == [bob.clone()]).await;
+    discord.leave(PRIVATE);
 }
 
 #[tokio::test(flavor = "multi_thread")]

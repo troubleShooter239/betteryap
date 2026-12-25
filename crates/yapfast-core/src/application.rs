@@ -55,6 +55,7 @@ mod profile_editor;
 mod profiles;
 mod rail_folders;
 mod reactions;
+mod ringing;
 mod rooms;
 mod scheduled_event;
 mod server;
@@ -101,6 +102,7 @@ pub use profile_editor::{
 };
 pub use rail_folders::{FOLDER_COLORS, FOLDER_NAME_LIMIT, FolderSettings};
 pub use reactions::{ReactionTip, ReactionsWindow, TIP_PEOPLE};
+pub use ringing::{Absent, RingPicker, Ringable};
 pub use rooms::{MUTE_TIMES, MenuChoice, network_id, network_link};
 pub use scheduled_event::EventDialog;
 pub use server_settings::{
@@ -914,6 +916,9 @@ pub struct AppState {
     pub pending_watch: Option<(String, String)>,
     /// A video call's room: the camera goes on once its call connects.
     pub pending_camera: Option<String>,
+    /// A group DM's call about to start, by room id, and whom it rings, by
+    /// user id; without one, a call rings everyone.
+    pub pending_ring: Option<(String, Vec<String>)>,
     /// The places visited before this one, newest last, and those stepped
     /// back from, for the title bar's back and forward arrows.
     pub nav_back: Vec<HistoryPlace>,
@@ -1148,6 +1153,8 @@ pub struct AppState {
     /// The sticker picker, and Discord's default packs once they came.
     pub stickers: StickerPicker,
     pub add_people: Option<AddPeople>,
+    /// The header's Ring popover, while it's open.
+    pub ring_picker: Option<RingPicker>,
     pub group_edit: Option<GroupEdit>,
     /// Resolved inline invite cards for invite links seen in messages (bounded).
     pub inline_invites: HashMap<String, InlineInvite>,
@@ -1398,6 +1405,7 @@ impl AppState {
             || self.confirm_end_poll.is_some()
             || self.reactions.is_some()
             || self.add_people.is_some()
+            || self.ring_picker.is_some()
             || self.group_edit.is_some()
             || self.switch_voice.is_some()
             || self.viewer.is_some()
@@ -2439,6 +2447,22 @@ pub enum Action {
     /// other call, without opening the conversation; or decline it.
     AcceptCall(String),
     DeclineCall(String),
+    /// Open the open DM's Ring popover: whom a group's call will ring, or in
+    /// its call, who isn't in it.
+    OpenRinging,
+    CloseRinging,
+    /// Leave someone out of those the call will ring, or take them back.
+    ChooseRung(String),
+    /// Start the call, ringing those chosen, with the camera on or not.
+    StartRinging {
+        video: bool,
+    },
+    /// Ring someone for the DM call this account is in, or with `ring`
+    /// false, stop ringing them.
+    RingPerson {
+        user: String,
+        ring: bool,
+    },
     /// Send a Discord user a friend request, or accept theirs.
     Befriend(String),
     /// Show a screen of the DM list in place of the conversation.
@@ -5079,6 +5103,14 @@ impl Application {
                     DiscordCommand::SetCallRegion { room, region },
                 ))]
             }
+            Action::OpenRinging => self.open_ringing(),
+            Action::CloseRinging => {
+                self.state.ring_picker = None;
+                vec![]
+            }
+            Action::ChooseRung(user) => self.choose_rung(user),
+            Action::StartRinging { video } => self.start_ringing(video),
+            Action::RingPerson { user, ring } => self.ring_person(user, ring),
             Action::AcceptCall(id) => self.accept_call(id),
             Action::DeclineCall(room) => vec![Effect::Backend(Command::Discord(
                 DiscordCommand::DeclineCall { room },
@@ -5809,6 +5841,7 @@ impl Application {
                 self.state.switch_voice = None;
                 self.state.pending_watch = None;
                 self.state.pending_camera = None;
+                self.state.pending_ring = None;
                 vec![]
             }
             Action::ShowVoicePerson { room, user } => self.show_voice_person(room, user),
@@ -6092,6 +6125,7 @@ impl Application {
                 // The call's own cameras, then those plugins hide taken out.
                 #[cfg(feature = "plugins")]
                 self.plugins_hide_video(true);
+                self.settle_ringing();
                 let mut effects = sounds;
                 effects.extend(self.watch_when_connected());
                 effects.extend(self.film_when_connected());

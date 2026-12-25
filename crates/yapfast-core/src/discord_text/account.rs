@@ -697,6 +697,28 @@ pub(super) fn command(
         }
         return None;
     }
+    if let Command::Discord(DiscordCommand::RingPerson { room, user, ring }) = command {
+        if let (Ok(discord), Some((_, channel))) = (discord, discord::parse_room(&room)) {
+            let (discord, events, channel) = (discord.clone(), events.clone(), channel.to_owned());
+            // Who rings changes when Discord confirms it.
+            tokio::spawn(async move {
+                let message = if ring {
+                    match discord.ring(&channel, Some(&[user])).await {
+                        Ok(true) => return,
+                        Ok(false) => "Discord doesn't let you ring them.".into(),
+                        Err(error) => format!("Discord didn't ring them: {error}"),
+                    }
+                } else {
+                    match discord.stop_ringing(&channel, &user).await {
+                        Ok(()) => return,
+                        Err(error) => format!("Could not stop ringing them: {error}"),
+                    }
+                };
+                let _ = events.send(Event::RoomError { room, message });
+            });
+        }
+        return None;
+    }
     if let Command::Discord(DiscordCommand::AnswerRequest { room, accept }) = command {
         match (discord, discord::parse_room(&room)) {
             (Ok(discord), Some((_, channel))) => {

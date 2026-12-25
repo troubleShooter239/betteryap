@@ -3336,10 +3336,11 @@ impl Discord {
         self.api.typing(channel).await
     }
 
-    /// Rings the others in a DM or group DM call this account started, as
-    /// Discord's client does: in a DM, a friend at once, and anyone else only
-    /// if Discord says they may be rung. Returns whether it rang.
-    pub async fn ring(&self, channel: &str) -> Result<bool> {
+    /// Rings `people` for a DM or group DM call this account is in, or with
+    /// none given, everyone not in it yet, as Discord's client does: in a
+    /// DM, a friend at once, and anyone else only if Discord says they may
+    /// be rung. Returns whether it rang.
+    pub async fn ring(&self, channel: &str, people: Option<&[String]>) -> Result<bool> {
         let stranger = {
             let snapshot = self.snapshots.borrow();
             snapshot
@@ -3352,7 +3353,7 @@ impl Discord {
         if stranger && !self.api.ringable(channel).await? {
             return Ok(false);
         }
-        self.api.ring(channel).await?;
+        self.api.ring(channel, people).await?;
         Ok(true)
     }
 
@@ -4955,6 +4956,11 @@ impl Discord {
     pub async fn decline(&self, channel: &str) -> Result<()> {
         let me = self.snapshots.borrow().user_id.clone().unwrap_or_default();
         self.api.stop_ringing(channel, &me).await
+    }
+
+    /// Stops ringing someone else for a call this account is in.
+    pub async fn stop_ringing(&self, channel: &str, user: &str) -> Result<()> {
+        self.api.stop_ringing(channel, user).await
     }
 
     /// Uploads the preview Discord shows of this account's live stream: a

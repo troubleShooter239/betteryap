@@ -72,6 +72,7 @@ impl Application {
             choices.push(MenuChoice::RemoveFromGroup);
             choices.push(MenuChoice::TransferGroupOwnership);
         }
+        choices.extend(self.ring_choice(user));
         self.offer_invite(user, &mut choices);
         if let Some(room) = self.state.selected.as_deref() {
             self.offer_apps(room, user, &mut choices);
@@ -132,9 +133,23 @@ impl Application {
                 .iter()
                 .any(|person| !person.local && (person.person == user || person.id == user));
         if in_active_call {
-            return vec![MenuChoice::LocalMute, MenuChoice::DisableVideo];
+            let mut choices = vec![MenuChoice::LocalMute, MenuChoice::DisableVideo];
+            choices.extend(self.ring_choice(user));
+            return choices;
         }
         vec![]
+    }
+
+    /// Ring or Stop Ringing, for someone not in the DM call this account is
+    /// in.
+    fn ring_choice(&self, user: &str) -> Option<MenuChoice> {
+        self.state.rung(user).map(|rung| {
+            if rung {
+                MenuChoice::StopRinging
+            } else {
+                MenuChoice::Ring
+            }
+        })
     }
 
     /// Where someone's menu is a Discord server member's: the server whose

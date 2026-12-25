@@ -1165,3 +1165,152 @@ fn switching_to_a_video_call_keeps_the_camera_request_only_for_a_confirmed_join(
     )));
     assert!(app.state.pending_camera.is_none());
 }
+
+/// A group DM's call rings those chosen before it starts, and in it, anyone
+/// who hasn't come can be rung, or no longer rung.
+#[test]
+#[cfg(feature = "discord")]
+fn a_group_call_rings_those_chosen() {
+    use crate::application::Ringable;
+    use yapfast_discord::service::{Conversation, Snapshot, Status, VoiceMember};
+    let person = |id: &str| VoiceMember {
+        joined: None,
+        user_id: id.into(),
+        name: format!("Person {id}"),
+        avatar: format!("{id}.png"),
+        muted: false,
+        deafened: false,
+        streaming: false,
+        video: false,
+        elsewhere: false,
+        server_muted: false,
+        speaking_blocked: false,
+        server_deafened: false,
+        style: None,
+        tag: None,
+    };
+    let snapshot = |ringing: &[&str], in_call: &[&str]| {
+        let people = |ids: &[&str]| ids.iter().map(|id| person(id)).collect::<Vec<_>>();
+        discord_event(Snapshot {
+            status: Status::Online,
+            user_id: Some("1".into()),
+            conversations: vec![Arc::new(Conversation {
+                id: "30".into(),
+                name: "Plans".into(),
+                group: true,
+                people: 4,
+                members: vec!["2".into(), "3".into(), "4".into()],
+                ringing: people(ringing),
+                ..Default::default()
+            })],
+            voice: [("30".to_owned(), people(in_call))].into(),
+            ..Default::default()
+        })
+    };
+    let group = "discord:@me:30".to_owned();
+    let mut app = Application::default();
+    app.apply(snapshot(&[], &[]));
+    app.dispatch(Action::Open(group.clone()));
+    assert_eq!(app.state.ringable(), Some(Ringable::Choose));
+
+    // Someone left out: the call rings the others.
+    app.dispatch(Action::OpenRinging);
+    app.dispatch(Action::ChooseRung("3".into()));
+    app.dispatch(Action::ChooseRung("4".into()));
+    app.dispatch(Action::ChooseRung("4".into()));
+    let effects = app.dispatch(Action::StartRinging { video: false });
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [Effect::Backend(Command::Voice(voice::Command::Call { room, ring }))]
+                if *room == group && *ring == ["2", "4"]
+        ),
+        "not 3"
+    );
+    assert!(app.state.ring_picker.is_none() && app.state.pending_ring.is_none());
+
+    // Everyone chosen, or the header's phone, rings everyone.
+    app.dispatch(Action::OpenRinging);
+    for action in [
+        Action::StartRinging { video: false },
+        Action::RequestJoinVoice(group.clone()),
+    ] {
+        assert!(matches!(
+            app.dispatch(action).as_slice(),
+            [Effect::Backend(Command::Voice(voice::Command::Join(room)))] if *room == group
+        ));
+    }
+
+    // From another call, the choice waits for the question's answer.
+    app.apply(call(Phase::Connected, "discord:9:9", vec![]));
+    let choose = |app: &mut Application| {
+        app.dispatch(Action::OpenRinging);
+        app.dispatch(Action::ChooseRung("2".into()));
+        assert!(
+            app.dispatch(Action::StartRinging { video: false })
+                .is_empty()
+        );
+    };
+    choose(&mut app);
+    app.dispatch(Action::CancelVoiceSwitch);
+    assert!(app.state.pending_ring.is_none());
+    choose(&mut app);
+    assert!(matches!(
+        app.dispatch(Action::ConfirmVoiceSwitch).last(),
+        Some(Effect::Backend(Command::Voice(voice::Command::Call { ring, .. })))
+            if *ring == ["3", "4"]
+    ));
+
+    // Someone else starts the call meanwhile: nothing to choose any more.
+    app.dispatch(Action::OpenRinging);
+    assert!(app.state.ring_picker.is_some());
+    app.apply(snapshot(&[], &["2"]));
+    assert!(app.state.ring_picker.is_none());
+    assert_eq!(app.state.ringable(), None);
+
+    // In the call: 3 is rung and can be stopped, 4 can be rung, and 2, in
+    // it already, neither.
+    app.apply(call(
+        Phase::Connected,
+        &group,
+        vec![in_call("1", true, false)],
+    ));
+    app.apply(snapshot(&["3"], &["1", "2"]));
+    assert_eq!(app.state.ringable(), Some(Ringable::InCall));
+    let absent: Vec<_> = app
+        .state
+        .absent()
+        .iter()
+        .map(|person| (person.id.to_owned(), person.ringing))
+        .collect();
+    assert_eq!(absent, [("3".into(), true), ("4".into(), false)]);
+    assert!(app.person_choices("3").contains(&MenuChoice::StopRinging));
+    assert!(app.person_choices("4").contains(&MenuChoice::Ring));
+    let mut rings = |user: &str, ring| {
+        let effects = app.dispatch(Action::RingPerson {
+            user: user.into(),
+            ring,
+        });
+        match effects.as_slice() {
+            [
+                Effect::Backend(Command::Discord(DiscordCommand::RingPerson {
+                    room,
+                    user: rung,
+                    ring: rings,
+                })),
+            ] => {
+                assert_eq!((room, rung.as_str(), *rings), (&group, user, ring));
+                true
+            }
+            _ => false,
+        }
+    };
+    assert!(rings("4", true) && rings("3", false));
+    assert!(!rings("3", true), "rung already");
+    assert!(!rings("2", true), "in the call");
+    // Once everyone has come, there's nobody to ring.
+    app.dispatch(Action::OpenRinging);
+    app.apply(snapshot(&[], &["1", "2", "3", "4"]));
+    assert!(app.state.ring_picker.is_none());
+    assert_eq!(app.state.ringable(), None);
+}

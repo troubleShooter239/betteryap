@@ -311,6 +311,7 @@ impl Application {
             }
         }
         effects.extend(self.show_lists());
+        self.settle_ringing();
         effects
     }
 
@@ -1071,6 +1072,7 @@ impl Application {
         state.profile_editor = None;
         state.forwarding = None;
         state.add_people = None;
+        state.ring_picker = None;
         state.group_edit = None;
         state.switch_voice = None;
         state.reactions = None;
@@ -1090,6 +1092,7 @@ impl Application {
         state.discord_presence = None;
         state.pending_watch = None;
         state.pending_camera = None;
+        state.pending_ring = None;
         // As in Discord's client, the switch goes Home, to the friends list,
         // with no way back to the account before's places. What was being
         // written in its rooms waits above for that account, so none of it

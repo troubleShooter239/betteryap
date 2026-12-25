@@ -87,6 +87,9 @@ pub enum MenuChoice {
     /// Disable receiving someone's camera video for this account alone,
     /// as a box to tick.
     DisableVideo,
+    /// Ring them for the DM call this account is in, or stop ringing them.
+    Ring,
+    StopRinging,
     /// This account's own mute and deafen in the call it's in here.
     SelfMute,
     SelfDeafen,
@@ -1112,6 +1115,7 @@ impl Application {
             self.state.search = None;
         }
         self.state.add_people = None;
+        self.state.ring_picker = None;
         self.state.group_edit = None;
         let mut effects = self.close_threads();
         effects.extend(self.drop_voice_recording());

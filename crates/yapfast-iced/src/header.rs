@@ -13,7 +13,7 @@ use iced::{
     widget::{Space, button, container, row, text, tooltip},
 };
 use yapfast_core::{
-    application::{AppState, Relation},
+    application::{AppState, Relation, Ringable},
     chat::{Presence, Topic},
     i18n::{self, tr},
 };
@@ -81,6 +81,8 @@ pub struct Header {
     pub can_pin: bool,
     /// Add people: to a DM (true) or a group.
     pub add_people: Option<bool>,
+    /// What the DM's Ring popover offers, with its button.
+    pub ringing: Option<Ringable>,
     /// The Discord group DM whose icon and name open Edit Group, by room
     /// id, as Discord's header does.
     pub edit_group: Option<String>,
@@ -174,6 +176,7 @@ pub fn header(state: &AppState, was: &Header, link: u32) -> Header {
             .is_some_and(|room| !room.forum),
         add_people: (state.discord_online && state.dm_that(|can| can.group_dms).is_some())
             .then_some(room.person.is_some()),
+        ringing: state.ringable(),
         edit_group: (state.discord_online
             && room.person.is_none()
             && state.dm_that(|can| can.group_dms).is_some())
@@ -631,6 +634,19 @@ fn header_buttons<'a>(ctx: crate::ctx::Ctx<'a>) -> Vec<Element<'a, Message>> {
                 false,
             ));
         }
+    }
+    if let Some(ringing) = header.ringing {
+        let (icon, label) = match ringing {
+            Ringable::Choose => (Icon::ChevronDown, tr("Choose Who to Ring")),
+            Ringable::InCall => (Icon::Phone, tr("Ring People")),
+        };
+        buttons.push(header_icon_button(
+            ctx,
+            icon,
+            label,
+            Message::Popover(crate::header_popovers::Event::Ringing),
+            crate::header_popovers::ringing_open(ctx.state),
+        ));
     }
     let mut push = |icon, label, message: Message, lit| {
         buttons.push(header_icon_button(ctx, icon, label, message, lit));

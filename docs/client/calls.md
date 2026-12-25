@@ -211,6 +211,10 @@ The call's views and what they do are in `call/`.
   once the new call connects. When switching calls, the confirmation asks
   whether to switch with the camera on. Both buttons are greyed while the
   call can't be joined (Discord offline, another call joining or leaving).
+  Beside them a popover (`header_popovers.rs`) chooses whom a group's call
+  rings before it starts, and in a DM's call rings those who haven't
+  joined or stops ringing them; it closes once the call starts, ends or
+  has everyone in it ([DM calls](../discord/voice.md#dm-calls)).
   Settings → Sounds can play files of the user's own for the ring and the
   ringback.
 - While the call isn't on screen, the stream watched last, this account's

@@ -1217,3 +1217,106 @@ fn clicking_a_group_dm_header_opens_edit_group() {
     escape(&mut app);
     assert!(app.client.state().group_edit.is_none());
 }
+
+/// A group DM's header chooses whom its call rings; in the call, it rings
+/// who isn't there.
+#[test]
+fn a_group_dms_header_rings_people() {
+    use std::sync::Arc;
+    use yapfast_core::{
+        chat::{ChatRoom, Command, DiscordCommand, VoicePerson},
+        network::{Capabilities, Network},
+        voice,
+    };
+    const GROUP: &str = "discord:@me:31";
+    let person = |id: &str, name: &str| VoicePerson {
+        id: id.into(),
+        name: name.into(),
+        ..Default::default()
+    };
+    let (mut app, _folder) = preview();
+    change(&mut app, |state| {
+        let mut room = ChatRoom::clone(&state.rooms[0]);
+        room.id = GROUP.into();
+        room.name = "Weekend plans".into();
+        room.network = Network::Discord;
+        room.direct = true;
+        room.person = None;
+        room.recipients = vec!["2".into(), "3".into()];
+        room.capabilities = Capabilities {
+            dm_calls: true,
+            ..Capabilities::default()
+        };
+        state.preview = false;
+        state.account = Some("1".into());
+        state.discord_user = Some("1".into());
+        state.discord_online = true;
+        state.rooms = vec![Arc::new(room)];
+        state.selected = Some(GROUP.into());
+        let member = |id: &str, name: &str| {
+            let mut member = state
+                .members
+                .iter()
+                .flatten()
+                .flat_map(|members| members.iter())
+                .next()
+                .expect("the preview's members")
+                .clone();
+            member.id = id.into();
+            member.name = name.into();
+            member
+        };
+        state.members = Some(Ok(Arc::new(vec![member("2", "Bob"), member("3", "Carol")])));
+    });
+    let ringing = |app: &mut crate::app::App, event| {
+        let _ = crate::header_popovers::popover_event(app, event);
+        let _ = app.sync();
+    };
+    use crate::header_popovers::Event;
+    // The names below are only the popover's.
+    app.roster.open = Some(false);
+    ringing(&mut app, Event::Ringing);
+    for words in ["Choose Who to Ring", "2 people will be rung."] {
+        assert!(shows(&app, words), "{words}");
+    }
+    click(&mut app, "Carol");
+    assert!(shows(&app, "1 person will be rung."));
+    click(&mut app, "Start Voice Call");
+    assert!(matches!(
+        app.client.sent.last(),
+        Some(Command::Voice(voice::Command::Call { room, ring }))
+            if room == GROUP && *ring == ["2"]
+    ));
+    assert!(!shows(&app, "Choose Who to Ring"), "closed as it starts");
+
+    // In the call with Bob rung: he can be stopped and Carol rung.
+    change(&mut app, |state| {
+        state.voice.phase = voice::Phase::Connected;
+        state.voice.room = Some(GROUP.into());
+        let room = Arc::make_mut(&mut state.rooms[0]);
+        room.people = vec![person("1", "Me")];
+        room.ringing = vec![person("2", "Bob")];
+    });
+    ringing(&mut app, Event::Ringing);
+    assert!(shows(&app, "Ring People"));
+    for (label, who, on) in [("Stop Ringing", "2", false), ("Ring", "3", true)] {
+        click(&mut app, label);
+        assert!(
+            matches!(
+                app.client.sent.last(),
+                Some(Command::Discord(DiscordCommand::RingPerson { user, ring, .. }))
+                    if user == who && *ring == on
+            ),
+            "{label}"
+        );
+    }
+    escape(&mut app);
+    assert!(app.client.state().ring_picker.is_none());
+}
+
+/// Clicks the row or button that says `words`.
+fn click(app: &mut crate::app::App, words: &str) {
+    interact(app, |ui| {
+        ui.click(words).expect("a row or button");
+    });
+}

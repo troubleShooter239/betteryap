@@ -1,10 +1,10 @@
 //! The header's popovers: the open conversation's Pinned Messages, a
-//! channel's Threads, Select Friends to add to a DM, and a channel's topic
-//! in full under its line. Each opens under its button, its right edge
-//! level with the button's, and closes on Escape, a click outside, or what
-//! it was for (a pin jumped to, a thread opened). The core says which is
-//! open; the window keeps only where it opens from and the rows it built,
-//! which go as it closes.
+//! channel's Threads, Select Friends to add to a DM, whom a DM's call rings,
+//! and a channel's topic in full under its line. Each opens under its
+//! button, its right edge level with the button's, and closes on Escape, a
+//! click outside, or what it was for (a pin jumped to, a thread opened).
+//! The core says which is open; the window keeps only where it opens from
+//! and the rows it built, which go as it closes.
 
 use crate::widgets::scroll_view;
 use std::hash::{Hash, Hasher};
@@ -14,7 +14,7 @@ use iced::{
     widget::{Space, button, column, container, operation, row, stack, text},
 };
 use yapfast_core::{
-    application::{Action, AppState},
+    application::{Action, AppState, Ringable},
     chat::{ListedThread, Permission, Presence},
     i18n::{self, tr},
 };
@@ -44,6 +44,7 @@ const PINS_WIDTH: f32 = 420.0;
 const PINS_MOST: f32 = 560.0;
 const PEOPLE_WIDTH: f32 = 440.0;
 const PEOPLE_MOST: f32 = 520.0;
+const RINGING_WIDTH: f32 = 360.0;
 const TOPIC_WIDTH: f32 = 440.0;
 const TOPIC_MOST: f32 = 400.0;
 /// The topic's text and its line.
@@ -71,6 +72,8 @@ pub struct Popovers {
     people: Vec<PickRow>,
     people_shown: Option<u64>,
     pub people_query: String,
+    ringing: Vec<RingRow>,
+    ringing_shown: Option<u64>,
     topic: Option<TopicShown>,
 }
 
@@ -125,6 +128,17 @@ impl Popovers {
                     cx.dispatch(Action::OpenAddPeople);
                 }
             }
+            Event::Ringing => {
+                let open = ringing_open(cx.state());
+                self.close(cx);
+                if !open {
+                    self.right = right;
+                    cx.dispatch(Action::OpenRinging);
+                }
+            }
+            Event::ChooseRung(user) => cx.dispatch(Action::ChooseRung(user)),
+            Event::StartRinging(video) => cx.dispatch(Action::StartRinging { video }),
+            Event::Ring(user, ring) => cx.dispatch(Action::RingPerson { user, ring }),
             Event::Topic => {
                 let open = self.topic.is_some();
                 self.close(cx);
@@ -213,12 +227,16 @@ impl Popovers {
         if people_open(cx.state()) {
             cx.dispatch(Action::CloseAddPeople);
         }
+        if ringing_open(cx.state()) {
+            cx.dispatch(Action::CloseRinging);
+        }
     }
 
     /// Whether a popover is open, for Escape.
     pub fn is_open(&self, state: &AppState) -> bool {
         pins_open(state)
             || people_open(state)
+            || ringing_open(state)
             || state.thread_list().is_some()
             || self.topic.is_some()
     }
@@ -305,6 +323,34 @@ impl Popovers {
         self.people = rows;
         self.people_shown = shown;
     }
+
+    fn ringing_sync(&mut self, state: &AppState) {
+        let picker = state.ring_picker.as_ref().filter(|_| ringing_open(state));
+        let Some(picker) = picker else {
+            if self.ringing_shown.take().is_some() {
+                self.ringing = Vec::new();
+            }
+            return;
+        };
+        let absent = state.absent();
+        let mut hasher = std::hash::DefaultHasher::new();
+        (&absent, &picker.left_out).hash(&mut hasher);
+        let shown = Some(hasher.finish());
+        if shown == self.ringing_shown {
+            return;
+        }
+        self.ringing = absent
+            .into_iter()
+            .map(|person| RingRow {
+                id: person.id.to_owned(),
+                name: person.name.to_owned(),
+                avatar: person.avatar.map(str::to_owned),
+                chosen: !picker.left_out.iter().any(|left| left == person.id),
+                ringing: person.ringing,
+            })
+            .collect();
+        self.ringing_shown = shown;
+    }
 }
 
 /// Whether the open conversation's pins show.
@@ -319,6 +365,14 @@ pub(crate) fn pins_open(state: &AppState) -> bool {
 fn people_open(state: &AppState) -> bool {
     state
         .add_people
+        .as_ref()
+        .is_some_and(|picker| state.selected.as_ref() == Some(&picker.room))
+}
+
+/// Whether the Ring popover shows for the open conversation.
+pub(crate) fn ringing_open(state: &AppState) -> bool {
+    state
+        .ring_picker
         .as_ref()
         .is_some_and(|picker| state.selected.as_ref() == Some(&picker.room))
 }
@@ -357,11 +411,28 @@ struct PickRow {
     chosen: bool,
 }
 
+/// Someone a DM's call can ring.
+struct RingRow {
+    id: String,
+    name: String,
+    avatar: Option<String>,
+    /// The call will ring them as it starts.
+    chosen: bool,
+    ringing: bool,
+}
+
 #[derive(Clone, Debug)]
 pub enum Event {
     Pins,
     Threads,
     AddPeople,
+    /// Whom the open DM's call rings.
+    Ringing,
+    ChooseRung(String),
+    /// Start the call, with the camera on or not.
+    StartRinging(bool),
+    /// Ring someone, or stop ringing them.
+    Ring(String, bool),
     /// The header's line of a channel's topic was clicked.
     Topic,
     Close,
@@ -442,6 +513,7 @@ pub fn popovers_sync(app: &mut App) {
     }
     app.popovers.threads_sync(&app.client.app);
     app.popovers.people_sync(app.client.state());
+    app.popovers.ringing_sync(app.client.state());
     // The topic goes with its room, or with the topic.
     let state = app.client.state();
     if app.popovers.topic.as_ref().is_some_and(|topic| {
@@ -467,6 +539,12 @@ pub fn popover_pictures(app: &App) -> Vec<&str> {
     urls.extend(
         app.popovers
             .people
+            .iter()
+            .filter_map(|person| person.avatar.as_deref()),
+    );
+    urls.extend(
+        app.popovers
+            .ringing
             .iter()
             .filter_map(|person| person.avatar.as_deref()),
     );
@@ -509,6 +587,8 @@ impl<'a> View<'a> {
             (self.threads_view(), width, self.threads_height())
         } else if people_open(self.cx.state) {
             (self.people_view(), PEOPLE_WIDTH, PEOPLE_MOST)
+        } else if ringing_open(self.cx.state) {
+            (self.ringing_view(), RINGING_WIDTH, PEOPLE_MOST)
         } else {
             return None;
         };
@@ -1097,6 +1177,120 @@ impl<'a> View<'a> {
             None,
             body.height(Length::Fill).into(),
         )
+    }
+
+    /// Whom the DM's call rings: before a group's starts, a box each and the
+    /// buttons that start it; in the call, Ring or Stop Ringing for each who
+    /// isn't in it.
+    fn ringing_view(self) -> Element<'a, Message> {
+        let theme = self.cx.look.theme;
+        let choosing = (self.cx.state.ring_picker.as_ref())
+            .is_some_and(|picker| picker.offers == Ringable::Choose);
+        let mut list = column![].spacing(2);
+        for person in &self.s.ringing {
+            list = list.push(self.ring_row(person, choosing));
+        }
+        let mut body = column![scroll_view(list).style(scrollbar(theme))]
+            .spacing(8)
+            .padding(12);
+        if choosing {
+            let start = |label, kind, video| {
+                container(
+                    controls::action(
+                        theme,
+                        label,
+                        kind,
+                        Some(Message::Popover(Event::StartRinging(video))),
+                    )
+                    .wide(38.0),
+                )
+                .width(Length::Fill)
+            };
+            body = body.push(
+                row![
+                    start(tr("Start Voice Call"), Kind::Primary, false),
+                    start(tr("Start Video Call"), Kind::Plain, true),
+                ]
+                .spacing(8),
+            );
+        }
+        let detail =
+            choosing.then(
+                || match self.s.ringing.iter().filter(|person| person.chosen).count() {
+                    0 => tr("Nobody will be rung.").to_owned(),
+                    count => i18n::trn(
+                        "{n} person will be rung.",
+                        "{n} people will be rung.",
+                        count,
+                    ),
+                },
+            );
+        self.frame(
+            false,
+            Icon::Phone,
+            self.heading(if choosing {
+                tr("Choose Who to Ring")
+            } else {
+                tr("Ring People")
+            }),
+            detail,
+            None,
+            body.into(),
+        )
+    }
+
+    fn ring_row(self, person: &'a RingRow, choosing: bool) -> Element<'a, Message> {
+        let theme = self.cx.look.theme;
+        let end: Element<'a, Message> = if choosing {
+            self.cx.look.checkbox(person.chosen, false)
+        } else {
+            let (label, kind) = if person.ringing {
+                (tr("Stop Ringing"), Kind::Ghost)
+            } else {
+                (tr("Ring"), Kind::Plain)
+            };
+            controls::action(
+                theme,
+                label,
+                kind,
+                Some(Message::Popover(Event::Ring(
+                    person.id.clone(),
+                    !person.ringing,
+                ))),
+            )
+            .into()
+        };
+        let content = container(
+            row![
+                self.cx
+                    .face(Face::new(person.avatar.as_deref(), &person.name, 32.0)),
+                container(
+                    self.cx.cover(
+                        crate::privacy::Detail::DisplayNames,
+                        elide(person.name.as_str())
+                            .size(16)
+                            .font(MEDIUM)
+                            .color(theme.text),
+                    )
+                )
+                .width(Length::Fill),
+                end,
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+        )
+        .padding([0, 8])
+        .height(PERSON_ROW)
+        .align_y(Alignment::Center);
+        if !choosing {
+            return content.into();
+        }
+        button(content)
+            .padding(0)
+            .width(Length::Fill)
+            .on_press(Message::Popover(Event::ChooseRung(person.id.clone())))
+            .style(controls::lit_style(None, theme.hover, 6.0))
+            .into()
     }
 
     /// A friend to choose: avatar with presence, name, and a box ticked

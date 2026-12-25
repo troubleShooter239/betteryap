@@ -317,6 +317,9 @@ pub struct State {
     /// way, so deafening and undeafening leaves the mute as it was.
     pub unmute_on_undeafen: bool,
     pub participants: Vec<Participant>,
+    /// Whom a DM call this account starts rings, by user id, until it has
+    /// rung them; none for everyone.
+    pub ring_only: Option<Vec<String>>,
     pub microphones: Vec<Device>,
     pub speakers: Vec<Device>,
     pub cameras: Vec<Device>,
@@ -399,6 +402,7 @@ impl Default for State {
             deafened: false,
             unmute_on_undeafen: false,
             participants: vec![],
+            ring_only: None,
             microphones: vec![],
             speakers: vec![],
             cameras: vec![],
@@ -469,6 +473,12 @@ impl State {
 #[derive(Clone)]
 pub enum Command {
     Join(String),
+    /// Join a Discord group DM's call, ringing only `ring` if this account
+    /// starts it, where [`Command::Join`] rings everyone.
+    Call {
+        room: String,
+        ring: Vec<String>,
+    },
     Leave,
     /// Unmuting while deafened undeafens too.
     Mute(bool),
@@ -647,8 +657,13 @@ async fn worker(
     remembered: Option<PathBuf>,
 ) {
     while let Some(command) = commands.recv().await {
+        let (command, ring) = match command {
+            Command::Call { room, ring } => (Command::Join(room), Some(ring)),
+            command => (command, None),
+        };
         match command {
             Command::Join(id) => {
+                state.ring_only = ring;
                 state.error = None;
                 state.room = Some(id.clone());
                 state.name.clear();

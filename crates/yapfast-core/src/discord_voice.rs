@@ -716,17 +716,21 @@ async fn attempt(
         if guild == PRIVATE && !returning && alone(&discord_states.borrow(), &channel, &me) {
             // Starting a DM call, rather than joining one, rings the others,
             // once Discord has the call: it rings only in one.
+            let only = state.ring_only.take();
             let (discord, channel) = (discord.clone(), channel.clone());
-            ringing = Some(Box::pin(async move {
-                let mut states = discord.snapshots();
-                let started = states.wait_for(|snapshot| {
-                    snapshot.conversations.iter().any(|found| found.id == channel && found.call)
-                });
-                if tokio::time::timeout(Duration::from_secs(5), started).await.is_err() {
-                    tracing::warn!("Discord hasn't reported the DM call; ringing anyway");
-                }
-                discord.ring(&channel).await
-            }));
+            // With nobody chosen, the call starts without ringing.
+            if !only.as_ref().is_some_and(Vec::is_empty) {
+                ringing = Some(Box::pin(async move {
+                    let mut states = discord.snapshots();
+                    let started = states.wait_for(|snapshot| {
+                        snapshot.conversations.iter().any(|found| found.id == channel && found.call)
+                    });
+                    if tokio::time::timeout(Duration::from_secs(5), started).await.is_err() {
+                        tracing::warn!("Discord hasn't reported the DM call; ringing anyway");
+                    }
+                    discord.ring(&channel, only.as_deref()).await
+                }));
+            }
         }
         // Who the voice server says is connected goes to the gateway's
         // snapshots, which list there anyone its voice states miss.
@@ -822,15 +826,16 @@ async fn attempt(
                 state.end_to_end = end_to_end;
                 snapshots.send_replace(state.clone());
             }
-            if unrung && !alone(&discord_states.borrow(), &channel, &me) {
+            let rings = state.participants.iter().any(|person| !person.connected);
+            if unrung && (rings || !alone(&discord_states.borrow(), &channel, &me)) {
                 unrung = false;
                 state.warning = None;
                 snapshots.send_replace(state.clone());
             }
             let calling = guild == PRIVATE
                 && !state.deafened
-                && alone(&discord_states.borrow(), &channel, &me)
-                && state.participants.iter().any(|person| !person.connected);
+                && rings
+                && alone(&discord_states.borrow(), &channel, &me);
             if calling != ringback.is_some() {
                 ringback = calling
                     .then(|| Ringer::start(Tone::Outgoing, state.speaker.as_deref()))
@@ -840,7 +845,7 @@ async fn attempt(
                 command = commands.recv() => {
                     match command {
                         None | Some(Command::Leave) => break,
-                        Some(Command::Join(_)) => state.error = Some("Leave your current voice channel before joining another.".into()),
+                        Some(Command::Join(_) | Command::Call { .. }) => state.error = Some("Leave your current voice channel before joining another.".into()),
                         Some(Command::Mute(true)) => {
                             capture = None;
                             state.muted = true;

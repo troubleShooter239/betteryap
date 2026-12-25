@@ -145,17 +145,18 @@ impl Application {
             return vec![];
         }
         self.state.pending_camera = None;
+        self.state.pending_ring = None;
         self.join_or_switch(id)
     }
 
-    fn join_or_switch(&mut self, id: String) -> Vec<Effect> {
+    pub(super) fn join_or_switch(&mut self, id: String) -> Vec<Effect> {
         if self.state.voice.active() {
             if self.state.voice.room.as_ref() != Some(&id) {
                 self.state.switch_voice = Some(id);
             }
             vec![]
         } else {
-            self.voice_command(voice::Command::Join(id))
+            self.join_call(id)
         }
     }
 
@@ -173,6 +174,7 @@ impl Application {
             return vec![];
         }
         self.state.pending_camera = Some(id.clone());
+        self.state.pending_ring = None;
         self.join_or_switch(id)
     }
 
@@ -210,9 +212,10 @@ impl Application {
         let Some(id) = self.state.switch_voice.take() else {
             return vec![];
         };
-        // Leaving clears both requests. Keep the camera request only for
-        // the call the user confirms they want to join.
+        // Leaving clears these requests. Keep the camera's and whom to ring
+        // only for the call the user confirms they want to join.
         let camera = self.state.pending_camera.take().filter(|room| room == &id);
+        let ring = self.state.pending_ring.take();
         if !self.state.can_join_voice(&id) {
             self.state.pending_watch = None;
             return vec![];
@@ -225,7 +228,8 @@ impl Application {
         };
         self.state.pending_watch = watch;
         self.state.pending_camera = camera;
-        effects.extend(self.voice_command(voice::Command::Join(id)));
+        self.state.pending_ring = ring;
+        effects.extend(self.join_call(id));
         effects.extend(self.watch_when_connected());
         effects.extend(self.film_when_connected());
         effects
@@ -348,6 +352,7 @@ impl Application {
             self.state.switch_voice = None;
             self.state.pending_watch = None;
             self.state.pending_camera = None;
+            self.state.pending_ring = None;
         }
         if !self.state.preview {
             return vec![Effect::Backend(Command::Voice(command))];

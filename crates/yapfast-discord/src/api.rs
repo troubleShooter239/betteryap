@@ -2784,18 +2784,19 @@ impl Api {
         Ok(answer["ringable"].as_bool().unwrap_or(false))
     }
 
-    /// Rings everyone in a DM or group DM call who isn't in it yet.
-    pub async fn ring(&self, channel: &str) -> Result<()> {
+    /// Rings `people` for a DM or group DM call, or with none given,
+    /// everyone who isn't in it yet.
+    pub async fn ring(&self, channel: &str, people: Option<&[String]>) -> Result<()> {
         let path = format!("/channels/{channel}/call/ring");
-        let body = json!({"recipients": null});
+        let body = json!({"recipients": people});
         self.empty(with_json(self.request(Method::POST, &path), &body))
             .await
     }
 
-    /// Stops ringing this account for a call, which declines it.
-    pub async fn stop_ringing(&self, channel: &str, me: &str) -> Result<()> {
+    /// Stops ringing someone for a call; for this account, that declines it.
+    pub async fn stop_ringing(&self, channel: &str, user: &str) -> Result<()> {
         let path = format!("/channels/{channel}/call/stop-ringing");
-        let body = json!({"recipients": [me]});
+        let body = json!({"recipients": [user]});
         self.empty(with_json(self.request(Method::POST, &path), &body))
             .await
     }

@@ -533,7 +533,10 @@ async fn rings_and_befriends() {
             .any(|found| found.id == dave && found.call)
     })
     .await;
-    assert!(!discord.ring(&dave).await.unwrap(), "Dave can't be rung");
+    assert!(
+        !discord.ring(&dave, None).await.unwrap(),
+        "Dave can't be rung"
+    );
 
     // Alice sends Dave a friend request, which he accepts; then he can be rung.
     discord.befriend(&dave_user).await.unwrap();
@@ -549,7 +552,10 @@ async fn rings_and_befriends() {
     })
     .await;
     snapshot_where(&discord, |snapshot| snapshot.friends.contains(&dave_user)).await;
-    assert!(discord.ring(&dave).await.unwrap(), "Dave is a friend now");
+    assert!(
+        discord.ring(&dave, None).await.unwrap(),
+        "Dave is a friend now"
+    );
     call.leave();
     discord.leave(PRIVATE);
     snapshot_where(&discord, |snapshot| !snapshot.voice.contains_key(&dave)).await;
