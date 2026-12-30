@@ -1,4 +1,13 @@
-# Go Live on Windows
+# Windows Go Live readback retest
+
+Compare three binaries on the same host as the initial test below. All binaries use the same `watch_measure.rs`, Cargo's `measure` profile and the original input files. Build each revision as shown below, keeping them as `target/before.exe` (software, fdb8d756f), `target/after.exe` (first D3D11VA, dcdc39caf) and `target/opt.exe` (mapped staging texture, 4468c3d719c93f3c37d9267f3c5de34acb316e60). Use the same working directory for the commands below. Stop builds before timing. All files in this branch can be placed in `target/evidence` under the checkout.
+
+- Run `./target/evidence/retest.ps1`. [Paced data](retest-paced.csv) uses all six orders of the three revisions once per codec, each with 240 warmup frames and 480 timed calls. [Unpaced data](retest-unpaced.csv) uses the first five orders with 240 warmup frames and 2,400 timed calls. Take the median of each column across trials. The scripts reject unexpected software fallback. GetProcessTimes can undercount very short bursts of CPU work between sleeps. A zero CPU sample does not mean the decoder never ran. The GPU also had background activity, so individual p95 results vary.
+- For the extra Windows checks, use Developer PowerShell in the optimized checkout with the optimized FFmpeg archive built last. The scripts use clang-cl /O2 and the same static archive as the benchmark.
+- `./target/evidence/check_pixels.ps1` compares every visible Y and interleaved UV byte against FFmpeg's av_hwframe_transfer_data on the same decoded surface. See [the log](verify.log).
+- `./target/evidence/retest_readback.ps1` inserts a switch into a temporary copy of the native decoder. In the same process and decoder it alternates the original transfer and the mapped readback in ABBA blocks, reversing the order every 240 frames. After 240 warmup frames it submits 1,920 frames per codec at nominal 60 Hz. Each input frame is tested four times per method. [Per-frame timings](paired.csv) cover decode and decode plus reading all visible rows into a contiguous NV12 buffer. Use nearest-rank p95 over the 960 samples per method per codec. Codec numbers 0, 1, 2 are H.264, HEVC, AV1. This isolates the readback change under similar background load. The decoder and GPU state are shared, so compare it separately from the independent-process runs.
+
+## Original comparison
 
 Baseline `fdb8d756f6c29da6d6ff6fbf7f720814ae1667a2`, compared with `dcdc39cafce52a2396179afc6834dc7ca2a48bca` on Windows 11 x64 build 26300, Ryzen 7 7800X3D, RTX 4080 SUPER, driver 621.47, rustc 1.100.1. These are decoder measurements using local video, with no live service or account.
 
