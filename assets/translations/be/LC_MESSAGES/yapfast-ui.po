@@ -5419,6 +5419,10 @@ msgstr ""
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr ""
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr ""
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Ніякіх дазволаў не знайшлі"
@@ -6117,6 +6121,10 @@ msgstr "Гуляць"
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "Гуляючы назад твой цудоўны голас"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7824,6 +7832,10 @@ msgstr ""
 
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
+msgstr ""
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
 msgstr ""
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs

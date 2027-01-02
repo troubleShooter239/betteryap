@@ -408,6 +408,99 @@ impl Application {
         }
     }
 
+    /// Asks Discord for the picture of someone's live stream, for the card
+    /// their row shows. As in Discord's client, a picture stands for two
+    /// minutes, one Discord didn't have is asked for again 10 s later, then
+    /// 20 s and so on, five times in all, and none is asked for in a channel
+    /// this account may not join.
+    pub(super) fn preview_stream(&mut self, room: String, user: String) -> Vec<Effect> {
+        const STANDS_MS: u64 = 120_000;
+        const MISS_MS: u64 = 10_000;
+        const MISSES: u32 = 5;
+        if self.state.preview
+            || !self.state.discord_online
+            || Network::of(&room) != Network::Discord
+            || self.state.stream_preview_barred(&room)
+        {
+            return vec![];
+        }
+        let now = crate::clock::now_ms();
+        match &mut self.state.stream_preview {
+            Some(kept) if kept.room == room && kept.user == user => {
+                let stands = match kept.misses {
+                    0 => STANDS_MS,
+                    misses => MISS_MS * u64::from(misses),
+                };
+                if now.saturating_sub(kept.asked_ms) < stands
+                    || (kept.picture.is_none() && kept.misses >= MISSES)
+                {
+                    return vec![];
+                }
+                // The older picture shows until the new one comes.
+                kept.asked_ms = now;
+            }
+            kept => {
+                *kept = Some(StreamPreview {
+                    room: room.clone(),
+                    user: user.clone(),
+                    asked_ms: now,
+                    answered: false,
+                    misses: 0,
+                    picture: None,
+                    game: None,
+                });
+            }
+        }
+        vec![Effect::Backend(Command::Discord(
+            DiscordCommand::StreamPreview { room, user },
+        ))]
+    }
+
+    /// Shows a stream's picture, unless someone else was pointed at since.
+    /// The older one stays when Discord has no newer.
+    pub(super) fn show_stream_preview(
+        &mut self,
+        room: &str,
+        user: &str,
+        picture: Option<Arc<Picture>>,
+    ) {
+        if let Some(kept) = &mut self.state.stream_preview
+            && kept.room == room
+            && kept.user == user
+        {
+            kept.answered = true;
+            if picture.is_some() {
+                kept.misses = 0;
+                kept.picture = picture;
+            } else {
+                kept.misses += 1;
+            }
+        }
+    }
+
+    /// Lets go of the kept picture once its stream ended, so the next one
+    /// doesn't open with it.
+    pub(super) fn drop_ended_stream_preview(&mut self) {
+        if let Some(kept) = &self.state.stream_preview
+            && !self
+                .voice_person(&kept.room, &kept.user)
+                .is_some_and(|person| person.streaming)
+        {
+            self.state.stream_preview = None;
+        }
+    }
+
+    /// Shows the game of someone streaming, unless someone else was pointed
+    /// at since.
+    pub(super) fn show_stream_game(&mut self, room: &str, user: &str, game: Option<String>) {
+        if let Some(kept) = &mut self.state.stream_preview
+            && kept.room == room
+            && kept.user == user
+        {
+            kept.game = game;
+        }
+    }
+
     /// Asks Discord for the profile of the server a tag is from, for the
     /// tag's card, which loads until it answers; opened again after a
     /// failure, it tries again. Discord's service answers from what it

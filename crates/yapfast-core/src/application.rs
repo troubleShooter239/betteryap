@@ -672,6 +672,23 @@ pub struct Editing {
     pub original: String,
 }
 
+/// The picture of a live stream someone in a voice channel is pointed at
+/// for; only the last is kept.
+#[derive(Clone, Debug)]
+pub struct StreamPreview {
+    pub room: String,
+    pub user: String,
+    /// When Discord was last asked for it.
+    pub asked_ms: u64,
+    /// Discord answered, with a picture or without.
+    pub answered: bool,
+    /// How many times in a row it had none to give.
+    pub misses: u32,
+    pub picture: Option<Arc<Picture>>,
+    /// The game they're playing, as their presence names it.
+    pub game: Option<String>,
+}
+
 #[derive(Default)]
 pub struct AppState {
     /// Bots' controls and forms used, waiting for Discord's word.
@@ -960,6 +977,8 @@ pub struct AppState {
     /// by server id, once Discord answered for it: how many of its members are
     /// online, and whether Discover lists it.
     pub server_previews: HashMap<String, chat::ServerPreview>,
+    /// The last stream pointed at in a voice channel, and its picture.
+    pub stream_preview: Option<StreamPreview>,
     /// What Discord last answered for a server tag's card, by the id of the
     /// server it asked about; the card shows it while it's for its server.
     pub tag_server: Option<(String, chat::TagServerAnswer)>,
@@ -2071,6 +2090,16 @@ impl AppState {
                     || name.split_whitespace().any(|word| word.starts_with(&query))
             })
             .collect()
+    }
+
+    /// Whether Discord keeps the pictures of a voice channel's streams from
+    /// this account: it may not join the channel, and isn't in it.
+    pub fn stream_preview_barred(&self, room: &str) -> bool {
+        !(self.voice.active() && self.voice.room.as_deref() == Some(room))
+            && self
+                .rooms
+                .iter()
+                .any(|known| known.id == room && known.join_locked)
     }
 
     pub fn can_join_voice(&self, id: &str) -> bool {
@@ -3185,6 +3214,12 @@ pub enum Action {
     /// opens: how many of its members are online, and whether Discover lists
     /// it. Nothing is asked twice for the same server.
     PreviewServer(String),
+    /// Someone streaming in the voice channel `room` was pointed at: ask
+    /// Discord for their stream's picture, again once it's a while old.
+    PreviewStream {
+        room: String,
+        user: String,
+    },
     /// A server tag's card opened, by the id of the server the tag is from:
     /// ask Discord for the server's profile, which it gives again from what
     /// it fetched in the last few minutes.
@@ -5934,6 +5969,7 @@ impl Application {
             Action::ShowProfile { user, large } => self.show_profile(user, large),
             Action::ShowDmProfile(id) => self.show_dm_profile(id),
             Action::PreviewServer(server) => self.preview_server(server),
+            Action::PreviewStream { room, user } => self.preview_stream(room, user),
             Action::OpenServerTag(server) => self.open_server_tag(server),
             Action::ShowFriendProfile { user, large } => self.show_friend_profile(user, large),
             Action::EnlargeProfile => {
@@ -6601,6 +6637,12 @@ impl Application {
             } => self.invite_revoked(server, code, result),
             Event::ServerPaused { server, result } => self.server_paused(server, result),
             Event::ServerPreview { server, result } => self.show_server_preview(server, result),
+            Event::StreamPreview {
+                room,
+                user,
+                picture,
+            } => self.show_stream_preview(&room, &user, picture),
+            Event::StreamGame { room, user, game } => self.show_stream_game(&room, &user, game),
             Event::TagServer { server, result } => self.show_tag_server(server, result),
             Event::EmojisChanged {
                 server,

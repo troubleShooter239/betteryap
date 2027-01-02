@@ -5415,6 +5415,10 @@ msgstr "Nessuno trovato."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Nessuno trovato. Per Matrix, inserisci un ID completo come @nome:esempio.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Nessun permesso"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Nessun permesso trovato"
@@ -6112,6 +6116,10 @@ msgstr "Gioca a"
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "Riprodurremo la tua bellissima voce"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7820,6 +7828,10 @@ msgstr "Smetti di guardare"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Fai streaming"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Stream appena iniziato. Vieni a vedere!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

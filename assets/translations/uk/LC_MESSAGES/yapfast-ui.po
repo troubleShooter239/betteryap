@@ -5419,6 +5419,10 @@ msgstr "Нікого не знайдено."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Нікого не знайдено. Для Matrix введіть повний ідентифікатор, наприклад @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Немає дозволу"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Не знайдено жодних дозволів"
@@ -6117,6 +6121,10 @@ msgstr "Грає"
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "Відтворюємо твій чудовий голос"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7825,6 +7833,10 @@ msgstr "Припинити перегляд"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Почати трансляцію"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Трансляція щойно розпочалася. Приєднуйся!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

@@ -5415,6 +5415,10 @@ msgstr "Kimi bulamadık."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Kimi bulamadık. Matrix için tam kimlik girin, örneğin @isim:ornek.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "İzin yok"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "İzin bulunmadı"
@@ -6112,6 +6116,10 @@ msgstr "Oynuyor"
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "Güzel sesini dinletiyoruz"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7820,6 +7828,10 @@ msgstr "İzlemeyi bırak"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Yayın yap"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Yayın yeni başladı. Buraya gel!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

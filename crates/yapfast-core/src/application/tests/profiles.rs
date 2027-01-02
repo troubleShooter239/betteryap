@@ -655,6 +655,127 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
     assert!(app.state.panel_profile.is_none());
 }
 
+/// Alice's server, with Dave and Cara streaming in `room`.
+#[cfg(feature = "discord")]
+fn streamers(room: &str) -> Application {
+    let mut app = crate::application::members::member_server(&[]);
+    let person = |id: &str| chat::VoicePerson {
+        id: id.into(),
+        name: id.into(),
+        streaming: true,
+        ..Default::default()
+    };
+    let listed = app
+        .state
+        .rooms
+        .iter_mut()
+        .find(|listed| listed.id == room)
+        .expect("a voice channel");
+    Arc::make_mut(listed).people = vec![person("4"), person("3")];
+    app
+}
+
+#[cfg(feature = "discord")]
+fn point_at_streamer(app: &mut Application, room: &str, user: &str) -> usize {
+    app.dispatch(Action::PreviewStream {
+        room: room.into(),
+        user: user.into(),
+    })
+    .len()
+}
+
+#[cfg(feature = "discord")]
+fn answer_stream(app: &mut Application, user: &str, picture: Option<Arc<Picture>>) {
+    app.apply(Event::StreamPreview {
+        room: "discord:10:12".into(),
+        user: user.into(),
+        picture,
+    });
+}
+
+#[test]
+#[cfg(feature = "discord")]
+fn a_streams_picture_is_asked_for_once_and_shows_for_its_streamer_alone() {
+    const LOUNGE: &str = "discord:10:12";
+    let mut app = streamers(LOUNGE);
+    let kept = |app: &Application| app.state.stream_preview.clone().expect("asked");
+    assert_eq!(point_at_streamer(&mut app, LOUNGE, "4"), 1);
+    assert_eq!(
+        point_at_streamer(&mut app, LOUNGE, "4"),
+        0,
+        "asked a moment ago"
+    );
+    assert_eq!(
+        point_at_streamer(&mut app, LOUNGE, "3"),
+        1,
+        "someone else's"
+    );
+    answer_stream(&mut app, "4", None);
+    assert!(!kept(&app).answered, "no longer pointed at");
+    answer_stream(&mut app, "3", None);
+    assert!(kept(&app).answered);
+    for (user, game) in [("4", None), ("3", Some("Factorio"))] {
+        app.apply(Event::StreamGame {
+            room: LOUNGE.into(),
+            user: user.into(),
+            game: Some("Factorio".into()),
+        });
+        assert_eq!(kept(&app).game.as_deref(), game);
+    }
+}
+
+#[test]
+#[cfg(feature = "discord")]
+fn a_streams_picture_is_asked_for_again_as_discords_client_does() {
+    const LOUNGE: &str = "discord:10:12";
+    let mut app = streamers(LOUNGE);
+    let ago = |app: &mut Application, seconds: u64| {
+        app.state.stream_preview.as_mut().expect("asked").asked_ms -= seconds * 1000;
+        point_at_streamer(app, LOUNGE, "4")
+    };
+    assert_eq!(point_at_streamer(&mut app, LOUNGE, "4"), 1);
+    // Discord has none yet: 10 s later, then 20 s and so on.
+    for misses in 1..5 {
+        answer_stream(&mut app, "4", None);
+        assert_eq!(ago(&mut app, misses * 10 - 2), 0);
+        assert_eq!(ago(&mut app, 3), 1, "after {misses}");
+    }
+    answer_stream(&mut app, "4", None);
+    assert_eq!(ago(&mut app, 1000), 0, "five times in all");
+
+    let picture = Arc::new(Picture {
+        width: 1,
+        height: 1,
+        rgba: chat::Pixels::new(1, 1, vec![0; 4]),
+        animation: None,
+    });
+    answer_stream(&mut app, "4", Some(picture));
+    assert_eq!(ago(&mut app, 0), 1, "it was asked for long ago");
+    answer_stream(&mut app, "4", None);
+    let kept = app.state.stream_preview.as_ref().expect("asked");
+    assert!(
+        kept.picture.is_some(),
+        "the older stays when there's no newer"
+    );
+}
+
+#[test]
+#[cfg(feature = "discord")]
+fn a_streams_picture_goes_with_it_and_stays_out_of_closed_channels() {
+    const LOUNGE: &str = "discord:10:12";
+    const VAULT: &str = "discord:10:14";
+    let mut app = streamers(VAULT);
+    let vault = app.state.rooms.iter_mut().find(|room| room.id == VAULT);
+    Arc::make_mut(vault.expect("the Vault")).join_locked = true;
+    assert_eq!(point_at_streamer(&mut app, VAULT, "4"), 0, "may not join");
+
+    let mut app = streamers(LOUNGE);
+    assert_eq!(point_at_streamer(&mut app, LOUNGE, "4"), 1);
+    // Discord's list again, where neither streams.
+    app.show_lists();
+    assert!(app.state.stream_preview.is_none());
+}
+
 #[test]
 #[cfg(feature = "discord")]
 fn a_servers_card_asks_for_what_it_shows_once() {

@@ -5411,6 +5411,10 @@ msgstr "見つかりません。"
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "見つかりません。Matrix では、完全な ID（例：@name:example.org）を入力してください。"
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "権限なし"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "権限はありませんでした"
@@ -6107,6 +6111,10 @@ msgstr "プレイ中："
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "素敵な声を再生中です"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7815,6 +7823,10 @@ msgstr "視聴を中止"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "配信する"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "配信が開始されました。見に行きましょう！"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

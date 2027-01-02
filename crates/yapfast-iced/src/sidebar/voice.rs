@@ -12,11 +12,12 @@ use crate::{
     elide::elide,
     fonts::{BOLD, MEDIUM},
     pictures::Icon,
+    popover::{Popover, Side, Width},
     style::{faded, rounded},
     widgets::{Drags, RightPress},
 };
 
-use super::{Event, PERSON, VOICE_CARD_PEOPLE, VOICE_CARD_WIDTH};
+use super::{Event, PERSON, STREAM_PREVIEW, VOICE_CARD_GAP, VOICE_CARD_PEOPLE, VOICE_CARD_WIDTH};
 use yapfast_core::i18n::{self, tr};
 
 /// A person's name size in voice.
@@ -26,6 +27,35 @@ const NAME_SIZE: f32 = 15.0;
 const NAME_KEPT: f32 = 3.0;
 /// The room between the name and its tag and badges.
 const NAME_GAP: f32 = 4.0;
+
+/// The voice channel and the id of whoever is pointed at under it, if
+/// they're streaming.
+pub(super) fn pointed_streamer(app: &crate::app::App) -> Option<(String, String)> {
+    let id = app.pointed.side.as_deref()?;
+    let (room, user) = id.strip_prefix("person:")?.rsplit_once(':')?;
+    app.client
+        .app
+        .voice_person(room, user)
+        .is_some_and(|person| person.streaming && !person.elsewhere)
+        .then(|| (room.to_owned(), user.to_owned()))
+}
+
+/// Asks for the picture of the stream of whoever is pointed at under a
+/// voice channel, if they're streaming.
+pub(crate) fn ask_stream_preview(app: &mut crate::app::App) {
+    if let Some((room, user)) = pointed_streamer(app) {
+        app.client
+            .dispatch(yapfast_core::application::Action::PreviewStream { room, user });
+    }
+}
+
+/// Closes the card of the stream pointed at, until the pointer comes onto
+/// its row again.
+pub(crate) fn close_stream_card(app: &mut crate::app::App) {
+    if pointed_streamer(app).is_some() {
+        app.pointed.side = None;
+    }
+}
 
 impl<'a> super::View<'a> {
     /// Who is in a busy voice channel, beside its row: a line summing them
@@ -102,6 +132,69 @@ impl<'a> super::View<'a> {
             1.0,
             theme.surface_radius("tooltip", 6.0),
         )
+    }
+
+    /// The picture of someone's stream, beside their row, over how long
+    /// they've been in voice.
+    fn stream_card(self, room: &str, person: &'a VoicePerson) -> Element<'a, Message> {
+        let theme = self.cx.look.theme;
+        let small = |words: String| {
+            text(words)
+                .size(theme.type_size("small", 12.0))
+                .font(theme.font("small", MEDIUM))
+                .color(theme.secondary)
+        };
+        let kept = self
+            .cx
+            .state
+            .stream_preview
+            .as_ref()
+            .filter(|kept| kept.room == room && kept.user == person.id);
+        let picture: Element<'a, Message> = match kept {
+            Some(kept) if kept.picture.is_some() => self.cx.shot(
+                crate::media::Shot::new(kept.picture.as_ref(), STREAM_PREVIEW)
+                    .fit(crate::media::Fit::Contain)
+                    .radius(4.0),
+            ),
+            kept => container(small(
+                if self.cx.state.stream_preview_barred(room) {
+                    tr("No permission")
+                } else if kept.is_some_and(|kept| kept.answered) {
+                    tr("Stream just started. Get in here!")
+                } else {
+                    tr("Loading...")
+                }
+                .to_owned(),
+            ))
+            .center_x(STREAM_PREVIEW.width)
+            .center_y(STREAM_PREVIEW.height)
+            .into(),
+        };
+        const PAD: f32 = 8.0;
+        // One width, so the card stays as it is when the game comes.
+        let mut card = column![picture]
+            .spacing(6)
+            .padding(PAD)
+            .width(STREAM_PREVIEW.width + 2.0 * PAD);
+        if let Some(game) = kept.and_then(|kept| kept.game.as_deref()) {
+            card = card.push(
+                container(
+                    elide(i18n::fill(tr("Playing {}"), &[&game]))
+                        .size(theme.type_size("names", 14.0))
+                        .font(theme.font("names", MEDIUM))
+                        .color(theme.text),
+                )
+                .max_width(STREAM_PREVIEW.width),
+            );
+        }
+        if let Some(joined) = person.joined {
+            let now = yapfast_core::clock::now_ms() / 1000;
+            card = card.push(small(i18n::fill(
+                tr("In voice for {}"),
+                &[&yapfast_core::clock::lasted(joined, now)],
+            )));
+        }
+        controls::tip_wrap(theme, container(card).style(controls::tip_style(theme)))
     }
 
     /// Someone in a voice channel, under its row: their avatar and name, and
@@ -202,6 +295,14 @@ impl<'a> super::View<'a> {
         .spacing(NAME_GAP)
         .keep(NAME_SIZE * NAME_KEPT)
         .whole();
+        // What LIVE and the card of their stream do: watch it, but for this
+        // account's own.
+        let watch = (!live.is_some_and(|live| live.local)).then(|| {
+            Message::Call(crate::call::Event::ShowPerson(
+                room.to_owned(),
+                person.id.clone(),
+            ))
+        });
         let mut face = row![avatar, container(name).width(Length::Fill)]
             .spacing(8)
             .align_y(Alignment::Center);
@@ -221,14 +322,11 @@ impl<'a> super::View<'a> {
                     .themes
                     .content(&theme.id, self.cx.layout.theme_content.contains(&theme.id))
                     .is_some_and(|c| c.activity == yapfast_core::themes::content::Follow::Theme);
-                let local = live.is_some_and(|live| live.local);
-                let watch = (!local).then(|| {
-                    Message::Call(crate::call::Event::ShowPerson(
-                        room.to_owned(),
-                        person.id.clone(),
-                    ))
-                });
-                face = face.push(controls::live_pill_in(theme, activity_themed, watch));
+                face = face.push(controls::live_pill_in(
+                    theme,
+                    activity_themed,
+                    watch.clone(),
+                ));
             }
             if marks.speaking_blocked {
                 face = face.push(
@@ -261,7 +359,9 @@ impl<'a> super::View<'a> {
         } else {
             Color::TRANSPARENT
         };
-        let area = mouse_area(
+        let streaming = marks.streaming && !marks.elsewhere;
+        let leave = Message::Side(Event::Point(id.clone(), false));
+        let mut area = mouse_area(
             container(face)
                 .padding(Padding {
                     left: 4.0,
@@ -273,8 +373,22 @@ impl<'a> super::View<'a> {
                 .align_y(Alignment::Center)
                 .style(move |_| rounded(ground, 4)),
         )
-        .on_enter(Message::Side(Event::Point(id.clone(), true)))
-        .on_exit(Message::Side(Event::Point(id, false)));
+        .on_enter(Message::Side(Event::Point(id, true)));
+        let stream = (pointed && streaming).then(|| {
+            let card = mouse_area(self.stream_card(room, person));
+            match watch {
+                Some(watch) => card
+                    .on_press(watch)
+                    .interaction(iced::mouse::Interaction::Pointer),
+                None => card,
+            }
+            .into()
+        });
+        // While the card is open, its own leave check closes it, so the
+        // pointer can go from the row onto it.
+        if stream.is_none() {
+            area = area.on_exit(leave.clone());
+        }
         let (room, user) = (room.to_owned(), person.id.clone());
         let spot = self.cx.pressed;
         let menu = {
@@ -302,6 +416,13 @@ impl<'a> super::View<'a> {
         let drags = Drags::new(menu).click(Message::Call(click)).drag(move |_| {
             Message::Arrange(crate::arrange::Event::Take(room.clone(), user.clone()))
         });
+        if streaming {
+            return Popover::new(drags, stream, Side::Beside)
+                .width(Width::Own(STREAM_PREVIEW.width + 32.0))
+                .gap(VOICE_CARD_GAP)
+                .on_leave(leave)
+                .into();
+        }
         #[cfg(feature = "plugins")]
         if let Some(tip) = plugged.tip.filter(|_| !marks.elsewhere) {
             return tooltip(drags, controls::tip(theme, tip), tooltip::Position::Right)

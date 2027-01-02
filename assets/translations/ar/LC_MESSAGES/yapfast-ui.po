@@ -5431,6 +5431,10 @@ msgstr "لم يتم العثور على أحد."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "لم يتم العثور على أحد. لـ Matrix، أدخل هوية كاملة مثل @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr ""
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "لم يتم العثور على صلاحيات"
@@ -6132,6 +6136,10 @@ msgstr "في التصفح"
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "تكرار صوتك الجميل"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7840,6 +7848,10 @@ msgstr "إيقاف المراقبة"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "البث"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr ""
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

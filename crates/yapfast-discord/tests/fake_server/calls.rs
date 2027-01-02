@@ -1295,6 +1295,20 @@ async fn calls_and_goes_live() {
             .is_err(),
         "only the streamer shows a preview"
     );
+    // What someone pointing at a streamer sees: the picture's own bytes.
+    let picture = discord
+        .stream_preview_picture(&mine.stream_key, 1 << 20)
+        .await
+        .unwrap();
+    assert!(picture.starts_with(b"\x89PNG"));
+    let nobody = stream::key(&guild, &lounge, "1");
+    assert!(
+        discord
+            .stream_preview_picture(&nobody, 1 << 20)
+            .await
+            .is_err(),
+        "no stream, no picture"
+    );
     let body = discord
         .download(&format!("{server}/_control/video"), 1 << 16)
         .await

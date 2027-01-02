@@ -5411,6 +5411,10 @@ msgstr "Không tìm thấy ai."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Không tìm thấy ai. Với Matrix, hãy nhập ID đầy đủ như @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Không có quyền hạn"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Không tìm thấy quyền nào"
@@ -6107,6 +6111,10 @@ msgstr "Đang chơi"
 #: crates/yapfast-iced/src/settings/voice.rs
 msgid "Playing back your beautiful voice"
 msgstr "Đang phát lại giọng nói ngọt ngào của bạn đó"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Playing {}"
+msgstr ""
 
 #: crates/yapfast-iced/src/settings/catalog.rs
 msgid "Plays to everyone in a voice channel or DM call as you join it."
@@ -7815,6 +7823,10 @@ msgstr "Ngừng xem"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Stream"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Stream vừa bắt đầu. Hãy vào đây!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

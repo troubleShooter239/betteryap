@@ -35,6 +35,7 @@ pub(crate) mod voice;
 
 pub(crate) use channels::listed_row_face;
 pub use rows::{Room, SideHeader, SideRow, VOICE_SHOWN, room_icon, side_header, sidebar};
+pub(crate) use voice::{ask_stream_preview, close_stream_card};
 
 /// The sidebar: its header and rows, its viewport, what's dragged in it,
 /// and the filters typed into it and into Browse Channels.
@@ -325,6 +326,12 @@ fn links(head: &SideHeader) -> f32 {
 /// the row, and the people it names before "and N more".
 const VOICE_CARD_WIDTH: f32 = 232.0;
 const VOICE_CARD_GAP: f32 = 8.0;
+/// How long the pointer stays on someone streaming before their stream's
+/// picture is asked for, as in Discord's client, so sweeping down the list
+/// asks for none of those it passes.
+const STREAM_SETTLE: std::time::Duration = std::time::Duration::from_millis(100);
+/// The picture of a stream on its streamer's card, 16:9.
+const STREAM_PREVIEW: iced::Size = iced::Size::new(256.0, 144.0);
 const VOICE_CARD_PEOPLE: usize = 8;
 
 /// The header's button that invites people, and the icon in it.
@@ -336,6 +343,8 @@ pub enum Event {
     Scrolled(u64, Scroll),
     /// The pointer came onto a row or left it, by its key.
     Point(String, bool),
+    /// The pointer stayed on the row of someone streaming, by its key.
+    StreamSettled(String),
     /// The sidebar's edge was dragged this far from where it was pressed,
     /// let go, or double-clicked, which gives it its own width back.
     Resize(f32),
@@ -459,9 +468,22 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
             crate::app::point(&mut app.pointed.side, id, entered);
             // Where the pointer came onto the row, for a peek's height.
             app.peek.placing = entered && app.layout.peek_channels;
+            let streamer = app
+                .pointed
+                .side
+                .clone()
+                .filter(|_| entered && voice::pointed_streamer(app).is_some());
+            let settle = streamer.map_or_else(Task::none, |id| {
+                crate::after(STREAM_SETTLE, Message::Side(Event::StreamSettled(id)))
+            });
             // A DM's nameplate and moving decoration come as it's
             // pointed at; a peek follows the row.
-            return Task::batch([app.ask(), crate::peek::follow(app)]);
+            return Task::batch([app.ask(), crate::peek::follow(app), settle]);
+        }
+        Event::StreamSettled(id) => {
+            if app.pointed.side.as_deref() == Some(id.as_str()) {
+                ask_stream_preview(app);
+            }
         }
         // A click a plugin's manifest takes (Ctrl, Shift, Alt, the middle
         // button) goes to it in place of opening the room.

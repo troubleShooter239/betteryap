@@ -373,6 +373,14 @@ pub fn members_hidden(app: &App) -> bool {
 }
 
 pub fn update(app: &mut App, event: Event) -> Task<Message> {
+    // Watching a stream, or its streamer's card or menu, takes the place of
+    // the picture beside their row.
+    if matches!(
+        event,
+        Event::ShowPerson(..) | Event::ClickStreamer(..) | Event::Profile(_) | Event::Person(..)
+    ) {
+        crate::sidebar::close_stream_card(app);
+    }
     let voice = &app.client.state().voice;
     let action = match event {
         Event::Join(room) => Action::RequestJoinVoice(room),
