@@ -46,6 +46,10 @@ Changes, marked `Yapfast port` in the source:
 - `src/window/compositor.rs` `with_backend`: on Windows, try DX12 alone
   for the GPU window. If it cannot start on a hardware adapter, use the
   usual backend search. An explicit `WGPU_BACKEND` still selects the backends.
+- `src/window/compositor.rs` `request`: on Windows, Direct3D 12 presents
+  through a DirectComposition visual with premultiplied alpha. Stock, the
+  swapchain made from the window's HWND is only ever opaque, so See-through
+  couldn't show the desktop.
 - `src/window/compositor.rs` `request`: an error while the pipelines are
   made, such as a shader the driver won't compile, fails the adapter
   instead of panicking, so the search or the CPU renderer takes over.
