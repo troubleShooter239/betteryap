@@ -661,8 +661,13 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
     }
 }
 
-/// Clears a drag left stuck, before another starts.
+/// Clears a drag left stuck, before another starts. Only Windows leaves one,
+/// and elsewhere the drag starts at once: asked a turn later, the button may
+/// be up already.
 fn unstuck(id: window::Id) -> Task<Message> {
+    if !cfg!(windows) {
+        return Task::none();
+    }
     window::run(id, |window| {
         crate::desktop::desktop().end_stuck_drag(window);
     })
