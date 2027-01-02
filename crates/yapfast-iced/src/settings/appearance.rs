@@ -1698,8 +1698,7 @@ impl<'a> Page<'a> {
         ));
         if see.look.blurs() {
             match crate::see_through::blur_supported() {
-                #[cfg(windows)]
-                None if see.on() => rows.push(form::note(
+                None if cfg!(windows) && crate::see_through::blur_unconfirmed() => rows.push(form::note(
                     theme,
                     tr("Windows couldn't confirm the selected backdrop. Check whether a window customization tool overrides Yapfast's settings."),
                 )),

@@ -287,7 +287,8 @@ fn x11(window: u32, on: bool) -> Option<bool> {
 }
 
 /// Windows 11's backdrop behind the window, over all of it, or none.
-/// Whether Windows took it: builds before 22H2 refuse the attribute.
+/// Whether Windows took it: builds before 22H2 refuse the attribute. None
+/// when it says another one is set, as a window customizer's.
 #[cfg(windows)]
 fn windows(
     window: windows_sys::Win32::Foundation::HWND,

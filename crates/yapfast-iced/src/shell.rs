@@ -766,7 +766,7 @@ impl App {
     pub(crate) fn ask_blur(&self, id: window::Id, fresh: bool) -> Task<Message> {
         let see = self.see_through();
         if !see.on() {
-            crate::see_through::heard_blur(None);
+            crate::see_through::forget_blur();
             return Task::none();
         }
         let asked = see.asked();

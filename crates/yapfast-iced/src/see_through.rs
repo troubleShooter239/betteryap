@@ -125,7 +125,8 @@ impl SeeThrough {
 }
 
 /// What the desktop said of blurring behind the window, the last time it
-/// was asked: 0 not asked, 1 it blurs, 2 it can't.
+/// was asked: 0 not asked, 1 it blurs, 2 it can't, 3 it was asked but what
+/// it did isn't known.
 static BLUR: AtomicU8 = AtomicU8::new(0);
 
 /// Whether the desktop blurs behind the window, if it was asked.
@@ -137,15 +138,28 @@ pub fn blur_supported() -> Option<bool> {
     }
 }
 
+/// Whether the desktop was asked and didn't say what it did, as Windows
+/// when something else changed the backdrop; not while the answer is still
+/// to come.
+pub fn blur_unconfirmed() -> bool {
+    BLUR.load(Ordering::Relaxed) == 3
+}
+
 pub fn heard_blur(supported: Option<bool>) {
     BLUR.store(
         match supported {
             Some(true) => 1,
             Some(false) => 2,
-            None => 0,
+            None => 3,
         },
         Ordering::Relaxed,
     );
+}
+
+/// The window is solid: nothing is asked of the desktop, so the next ask's
+/// answer isn't known yet.
+pub fn forget_blur() {
+    BLUR.store(0, Ordering::Relaxed);
 }
 
 /// `content`, a pane of the see-through window, frosted as `see` asks: the
