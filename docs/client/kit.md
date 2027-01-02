@@ -123,6 +123,9 @@ and the app uses them with its one `Message`, so nothing is mapped:
   the pointer and while held, with the resize pointer; it sends the
   distance dragged, the release and a double click (the thread beside's
   width).
+- `widgets::Grab`: what moves the window, the title bar's ground: a press
+  pulled 3 px says so once, wherever the pointer or finger is by then, and
+  a double click says its own.
 - `Look::icon_button`: every icon button (`controls::IconButton`), built
   up from an icon, its label and its message: 28 px
   with an 18 px glyph in the secondary ink unless `size` says otherwise,

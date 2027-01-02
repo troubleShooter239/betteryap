@@ -10,6 +10,7 @@ use iced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, renderer,
         widget::{Tree, tree},
     },
+    touch,
 };
 
 use super::{At, Hooks, Inner, Renderer, Wrap, moved_to};
@@ -322,6 +323,90 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Splitter<'_, M> {
 impl<'a, M: Clone + 'a> From<Splitter<'a, M>> for Element<'a, M> {
     fn from(splitter: Splitter<'a, M>) -> Self {
         Element::new(splitter)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A title bar's ground
+
+/// How far the pointer moves with the button down before the window moves,
+/// so a double click still maximizes it.
+const GRAB_START: f32 = 3.0;
+
+/// Its child, which a press and a pull of [`GRAB_START`] px any way grabs
+/// (`drag`), wherever the pointer is by then: a quick pull leaves a thin
+/// bar before its first move. A double click says `double`.
+pub struct Grab<M> {
+    drag: M,
+    double: M,
+}
+
+impl<M: Clone> Grab<M> {
+    pub fn new<'a>(child: impl Into<Element<'a, M>>, drag: M, double: M) -> Wrap<'a, Self, M> {
+        Wrap::new(child, Self { drag, double })
+    }
+}
+
+#[derive(Default)]
+pub struct GrabState {
+    /// Where the button went down on it, until it's let go or grabbed.
+    pressed: Option<Point>,
+    last_click: Option<mouse::Click>,
+}
+
+impl<M: Clone> Hooks<M> for Grab<M> {
+    type State = GrabState;
+
+    fn update(
+        &mut self,
+        state: &mut GrabState,
+        event: &iced::Event,
+        at: At,
+        shell: &mut Shell<'_, M>,
+        child: &mut Inner<'_, '_, M>,
+    ) {
+        child.update(shell);
+        // Landed: the move may end over what lies on top of it, a button or
+        // the window's edge.
+        let moved = matches!(
+            event,
+            iced::Event::Mouse(mouse::Event::CursorMoved { .. })
+                | iced::Event::Touch(touch::Event::FingerMoved { .. })
+        );
+        if moved
+            && let (Some(from), Some(to)) = (state.pressed, at.cursor.land().position())
+            && ((to.x - from.x).abs() > GRAB_START || (to.y - from.y).abs() > GRAB_START)
+        {
+            // The desktop takes the pointer for the move, and the window
+            // may not hear the button let go.
+            *state = GrabState::default();
+            shell.publish(self.drag.clone());
+        }
+        match event {
+            iced::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | iced::Event::Touch(touch::Event::FingerPressed { .. }) => {
+                state.pressed = None;
+                let Some(from) = at.cursor.position_over(at.bounds) else {
+                    return;
+                };
+                let click = mouse::Click::new(from, mouse::Button::Left, state.last_click);
+                if click.kind() == mouse::click::Kind::Double {
+                    state.last_click = None;
+                    shell.publish(self.double.clone());
+                } else {
+                    state.last_click = Some(click);
+                    state.pressed = Some(from);
+                }
+                shell.capture_event();
+            }
+            iced::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | iced::Event::Touch(
+                touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. },
+            ) => {
+                state.pressed = None;
+            }
+            _ => {}
+        }
     }
 }
 

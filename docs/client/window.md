@@ -230,7 +230,8 @@ clipboard worker.
   [Recent mentions](../discord/messages.md#recent-mentions)) and Help (18 px
   glyphs in 32 px boxes), and minimize,
   maximize and close, drawn as 10 px strokes the way Discord's frame draws
-  them; its ground moves the window after a 3 px drag and a
+  them; its ground moves the window after a 3 px drag, even one quick
+  enough to leave the bar before its first move (`Grab` in the kit), and a
   double click maximizes it, and its edges resize it. On Windows each
   move or resize first ends a move or resize that never began, after which winit
   would ignore every other (`Desktop::end_stuck_drag`). Under the system's

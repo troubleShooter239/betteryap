@@ -72,8 +72,7 @@ pub struct App {
     pub window: Size,
     /// The window itself, the tray and what goes on without the window.
     pub shell: crate::shell::Shell,
-    /// The title bar's inbox, while open, and a press on it that may move
-    /// the window (`window_bar.rs`).
+    /// The title bar's inbox, while open (`window_bar.rs`).
     pub inbox: Option<crate::window_bar::Inbox>,
     /// The pings this account's open rooms hold, newest first, for the
     /// inbox's Mentions tab (`window_bar.rs`).
@@ -89,7 +88,6 @@ pub struct App {
     pub mentions_of: Option<String>,
     pub mentions_seen:
         std::sync::Arc<Vec<(String, std::sync::Arc<yapfast_core::chat::ChatMessage>)>>,
-    pub bar_drag: crate::window_bar::Drag,
     /// A look at the releases nobody asked for is under way, whose newer
     /// release a notification tells of (`settings/updates.rs`).
     pub announce_updates: bool,
@@ -402,7 +400,6 @@ impl App {
             mentions_room: None,
             mentions_of: None,
             mentions_seen: Default::default(),
-            bar_drag: Default::default(),
             announce_updates: false,
             update_available: false,
             win: Window::new(crate::pictures::Pictures::new(fitter), theme_icons),

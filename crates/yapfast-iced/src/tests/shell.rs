@@ -1089,28 +1089,82 @@ fn a_middle_click_under_the_own_title_bar_scrolls_only_as_the_pointer_moves() {
 }
 
 #[test]
-fn the_pointer_passing_over_the_title_bar_sends_nothing_until_pressed() {
+fn the_title_bar_drags_the_window_even_when_the_first_move_leaves_it() {
     use iced::{Point, mouse};
     let (mut app, _folder) = preview();
     own_bar(&mut app);
-    let moves = |app: &App| {
+    let left = mouse::Button::Left;
+    // Over the bar's ground, left of the middle's search, then `to`.
+    let drags = |pressed: bool, let_go: bool, to: Point| {
         let mut ui =
             iced_test::Simulator::with_size(iced::Settings::default(), app.shell.frame, app.view());
-        // Over the bar's ground, left of the middle's search.
-        for x in [200.0, 210.0, 220.0] {
-            let at = Point::new(x, 12.0);
-            ui.point_at(at);
-            ui.simulate([iced::Event::Mouse(mouse::Event::CursorMoved {
-                position: at,
-            })]);
+        ui.point_at(Point::new(200.0, 12.0));
+        if pressed {
+            ui.simulate([iced::Event::Mouse(mouse::Event::ButtonPressed(left))]);
         }
+        if let_go {
+            ui.simulate([iced::Event::Mouse(mouse::Event::ButtonReleased(left))]);
+        }
+        ui.point_at(to);
+        ui.simulate([iced::Event::Mouse(mouse::Event::CursorMoved {
+            position: to,
+        })]);
         ui.into_messages()
-            .filter(|message| matches!(message, Message::Bar(crate::window_bar::Event::Moved(_))))
+            .filter(|message| matches!(message, Message::Bar(crate::window_bar::Event::Drag)))
             .count()
     };
-    assert_eq!(moves(&app), 0, "passing over");
-    let _ = app.update(Message::Bar(crate::window_bar::Event::Press));
-    assert_eq!(moves(&app), 3, "pressed, its moves may drag the window");
+    let below = Point::new(230.0, 200.0);
+    assert_eq!(drags(false, false, below), 0, "passing over");
+    assert_eq!(
+        drags(true, false, Point::new(201.0, 12.0)),
+        0,
+        "a click's shake"
+    );
+    assert_eq!(
+        drags(true, false, Point::new(210.0, 12.0)),
+        1,
+        "along the bar"
+    );
+    assert_eq!(drags(true, false, below), 1, "a quick pull out of the bar");
+    assert_eq!(drags(true, true, below), 0, "let go first");
+    let edge = Point::new(210.0, 1.0);
+    assert_eq!(drags(true, false, edge), 1, "onto the edge that resizes");
+}
+
+#[test]
+fn a_finger_drags_and_double_taps_the_title_bar() {
+    use iced::{
+        Event, Point,
+        touch::{Event as Touch, Finger},
+    };
+    let (mut app, _folder) = preview();
+    own_bar(&mut app);
+    let id = Finger(0);
+    let position = Point::new(200.0, 12.0);
+    let press = Event::Touch(Touch::FingerPressed { id, position });
+    let lift = Event::Touch(Touch::FingerLifted { id, position });
+    let to = Point::new(230.0, 200.0);
+    let sent = |before: &[Event]| {
+        let mut ui =
+            iced_test::Simulator::with_size(iced::Settings::default(), app.shell.frame, app.view());
+        ui.point_at(position);
+        ui.simulate(before.iter().cloned());
+        ui.point_at(to);
+        ui.simulate([Event::Touch(Touch::FingerMoved { id, position: to })]);
+        let (mut drags, mut maximizes) = (0, 0);
+        for message in ui.into_messages() {
+            match message {
+                Message::Bar(crate::window_bar::Event::Drag) => drags += 1,
+                Message::Bar(crate::window_bar::Event::Maximize) => maximizes += 1,
+                _ => {}
+            }
+        }
+        (drags, maximizes)
+    };
+    assert_eq!(sent(std::slice::from_ref(&press)), (1, 0), "a pull");
+    assert_eq!(sent(&[press.clone(), lift.clone()]), (0, 0), "a tap");
+    let twice = [press.clone(), lift.clone(), press, lift];
+    assert_eq!(sent(&twice), (0, 1), "two taps");
 }
 
 #[test]
@@ -1434,7 +1488,7 @@ fn under_the_desktops_title_bar_discords_bar_stays_without_moving_the_window() {
         .filter(|message| {
             matches!(
                 message,
-                Message::Bar(window_bar::Event::Press | window_bar::Event::Maximize)
+                Message::Bar(window_bar::Event::Drag | window_bar::Event::Maximize)
             )
         })
         .count();
