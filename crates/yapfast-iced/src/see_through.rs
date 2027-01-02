@@ -98,11 +98,10 @@ impl SeeThrough {
         }
     }
 
-    /// Whether the window is made transparent: the amount is above 0, the
-    /// system can show it ([`AVAILABLE`]) and the GPU draws it (the CPU
-    /// renderer's buffer has no alpha).
+    /// Only the GPU can make the window transparent. The CPU renderer's
+    /// buffer has no alpha.
     pub fn on(&self) -> bool {
-        AVAILABLE && self.amount > 0 && crate::renderer::gpu()
+        self.amount > 0 && crate::renderer::gpu()
     }
 
     /// The share of the desktop the grounds let through, 0 to 1.
@@ -125,17 +124,9 @@ impl SeeThrough {
     }
 }
 
-/// Whether the window can show the desktop through it on this system. Not
-/// on Windows yet: wgpu 27 makes the Direct3D 12 surface from the window's
-/// HWND (`Dx12SwapchainKind::DxgiFromHwnd`, iced_wgpu's default), and that
-/// swapchain is only ever opaque, so the faded grounds would show without
-/// their alpha instead of the desktop. A swapchain made from a
-/// DirectComposition visual (`DxgiFromVisual`) takes alpha; tried on real
-/// Windows, it would bring See-through back there.
-pub const AVAILABLE: bool = !cfg!(windows);
-
 /// What the desktop said of blurring behind the window, the last time it
-/// was asked: 0 not asked, 1 it blurs, 2 it can't.
+/// was asked: 0 not asked, 1 it blurs, 2 it can't, 3 it was asked but what
+/// it did isn't known.
 static BLUR: AtomicU8 = AtomicU8::new(0);
 
 /// Whether the desktop blurs behind the window, if it was asked.
@@ -147,15 +138,28 @@ pub fn blur_supported() -> Option<bool> {
     }
 }
 
+/// Whether the desktop was asked and didn't say what it did, as Windows
+/// when something else changed the backdrop; not while the answer is still
+/// to come.
+pub fn blur_unconfirmed() -> bool {
+    BLUR.load(Ordering::Relaxed) == 3
+}
+
 pub fn heard_blur(supported: Option<bool>) {
     BLUR.store(
         match supported {
             Some(true) => 1,
             Some(false) => 2,
-            None => 0,
+            None => 3,
         },
         Ordering::Relaxed,
     );
+}
+
+/// The window is solid: nothing is asked of the desktop, so the next ask's
+/// answer isn't known yet.
+pub fn forget_blur() {
+    BLUR.store(0, Ordering::Relaxed);
 }
 
 /// `content`, a pane of the see-through window, frosted as `see` asks: the

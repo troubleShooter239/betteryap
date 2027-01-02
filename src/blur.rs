@@ -287,7 +287,8 @@ fn x11(window: u32, on: bool) -> Option<bool> {
 }
 
 /// Windows 11's backdrop behind the window, over all of it, or none.
-/// Whether Windows took it: builds before 22H2 refuse the attribute.
+/// Whether Windows took it: builds before 22H2 refuse the attribute. None
+/// when it says another one is set, as a window customizer's.
 #[cfg(windows)]
 fn windows(
     window: windows_sys::Win32::Foundation::HWND,
@@ -296,7 +297,8 @@ fn windows(
     use windows_sys::Win32::{
         Graphics::Dwm::{
             DWMSBT_MAINWINDOW, DWMSBT_NONE, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW,
-            DWMWA_SYSTEMBACKDROP_TYPE, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+            DWMWA_SYSTEMBACKDROP_TYPE, DwmExtendFrameIntoClientArea, DwmGetWindowAttribute,
+            DwmSetWindowAttribute,
         },
         UI::Controls::MARGINS,
     };
@@ -317,14 +319,38 @@ fn windows(
     };
     // SAFETY: the handle is the window's, alive while iced runs this; the
     // attribute is a 4-byte DWM_SYSTEMBACKDROP_TYPE, as documented.
-    let taken = unsafe {
-        DwmExtendFrameIntoClientArea(window, &margins);
-        DwmSetWindowAttribute(
+    let (frame, material) = unsafe {
+        let frame = DwmExtendFrameIntoClientArea(window, &margins);
+        let material = DwmSetWindowAttribute(
             window,
             DWMWA_SYSTEMBACKDROP_TYPE as u32,
             (&raw const kind).cast(),
             std::mem::size_of_val(&kind) as u32,
+        );
+        (frame, material)
+    };
+    if frame < 0 || material < 0 {
+        tracing::debug!(?backdrop, frame, material, "Windows rejected the backdrop");
+        return Some(false);
+    }
+    // Window customizers can replace a successful request with DWMSBT_AUTO.
+    // SAFETY: same live window and attribute as above, with a writable enum.
+    let mut actual = DWMSBT_NONE;
+    let read = unsafe {
+        DwmGetWindowAttribute(
+            window,
+            DWMWA_SYSTEMBACKDROP_TYPE as u32,
+            (&raw mut actual).cast(),
+            std::mem::size_of_val(&actual) as u32,
         )
     };
-    Some(taken >= 0)
+    if read >= 0 && actual != kind {
+        tracing::warn!(
+            ?backdrop,
+            actual,
+            "Windows backdrop was overridden; check window customization tools"
+        );
+        return None;
+    }
+    Some(true)
 }
