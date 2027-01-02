@@ -4548,10 +4548,6 @@ msgstr ""
 msgid "Loading posts..."
 msgstr ""
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr ""
@@ -5428,16 +5424,16 @@ msgstr ""
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr ""
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr ""
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr ""
 
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
-msgstr ""
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
 msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
@@ -7844,6 +7840,10 @@ msgstr ""
 
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
+msgstr ""
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
 msgstr ""
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs

@@ -4543,10 +4543,6 @@ msgstr "Завантаження закріплених повідомлень..
 msgid "Loading posts..."
 msgstr "Завантаження повідомлень..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "Завантаження публічних серверів..."
@@ -5423,6 +5419,10 @@ msgstr "Нікого не знайдено."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Нікого не знайдено. Для Matrix введіть повний ідентифікатор, наприклад @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Немає дозволу"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Не знайдено жодних дозволів"
@@ -5430,10 +5430,6 @@ msgstr "Не знайдено жодних дозволів"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "Повідомлень, що відповідають вибраним тегам, не знайдено."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7837,6 +7833,10 @@ msgstr "Припинити перегляд"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Почати трансляцію"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Трансляція щойно розпочалася. Приєднуйся!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

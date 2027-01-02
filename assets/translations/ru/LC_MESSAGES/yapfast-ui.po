@@ -4543,10 +4543,6 @@ msgstr "Загрузка закреплённых сообщений..."
 msgid "Loading posts..."
 msgstr "Загрузка постов..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "Загрузка публичных серверов..."
@@ -5423,6 +5419,10 @@ msgstr "Никого не найдено."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Никого не найдено. Для Matrix введите полный ID, например @имя:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Нет разрешения"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Права не найдены"
@@ -5430,10 +5430,6 @@ msgstr "Права не найдены"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "Посты не соответствуют выбранным тегам."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7837,6 +7833,10 @@ msgstr "Прекратить просмотр"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Транслировать"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Стрим начался. Не пропустите его!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

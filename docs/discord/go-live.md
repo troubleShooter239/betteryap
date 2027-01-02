@@ -56,8 +56,11 @@ watching it through Discord: it shows the worker's preview.
 Pointing at someone streaming in the channel list asks
 `GET /streams/{key}/preview` for the address of the picture Discord keeps of
 their stream, downloads it (up to 4 MiB) and shows it in a card, scaled to
-fit 512x288. The game comes from their presence. Only the last stream's
-picture is kept, and it is asked for again after 30 s.
+fit 512x288. The game comes from their presence. As in Discord's client, the
+pointer has to stay for 100 ms, a picture is asked for again after two minutes,
+and one Discord has none of after 10 s, then 20 s and so on, five times in all;
+nothing is asked for in a channel this account may not join. Only the last
+stream's picture is kept, until the stream ends.
 
 Capture runs in a worker process, `yapfast --stream-worker`, so its buffers take
 memory only while sharing; the process exits when sharing stops. Playing a

@@ -4535,10 +4535,6 @@ msgstr "Đang tải các tin nhắn được cố định..."
 msgid "Loading posts..."
 msgstr "Đang tải bài viết..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "Đang tải các máy chủ công khai..."
@@ -5415,6 +5411,10 @@ msgstr "Không tìm thấy ai."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Không tìm thấy ai. Với Matrix, hãy nhập ID đầy đủ như @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Không có quyền hạn"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Không tìm thấy quyền nào"
@@ -5422,10 +5422,6 @@ msgstr "Không tìm thấy quyền nào"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "Không có bài viết nào phù hợp với các nhãn đã chọn."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7827,6 +7823,10 @@ msgstr "Ngừng xem"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Stream"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Stream vừa bắt đầu. Hãy vào đây!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

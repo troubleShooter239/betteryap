@@ -1272,6 +1272,9 @@ impl Application {
         if rooms || servers {
             self.state.list_changes = self.state.list_changes.wrapping_add(1);
         }
+        if rooms {
+            self.drop_ended_stream_preview();
+        }
         if let Navigation::Server(id) = &self.state.navigation
             && !self.state.servers.iter().any(|server| &server.id == id)
         {

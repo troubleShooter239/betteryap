@@ -4539,10 +4539,6 @@ msgstr "Bevestigde berichten worden geladen..."
 msgid "Loading posts..."
 msgstr "Berichten worden geladen..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "Openbare servers laden..."
@@ -5419,6 +5415,10 @@ msgstr "Iemand gevonden."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Iemand gevonden. Voor Matrix, typ een volledige id zoals @naam:voorbeeld.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "Geen machtiging"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Geen machtigingen gevonden"
@@ -5426,10 +5426,6 @@ msgstr "Geen machtigingen gevonden"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "Geen berichten die overeenkomen met de geselecteerde tags."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7832,6 +7828,10 @@ msgstr "Stoppen met kijken"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Streamen"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Stream net gestart. Kom erbij!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

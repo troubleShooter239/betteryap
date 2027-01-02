@@ -4535,10 +4535,6 @@ msgstr "正在加载已固定的消息..."
 msgid "Loading posts..."
 msgstr "正在加载帖子..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "正在加载公开服务器..."
@@ -5415,6 +5411,10 @@ msgstr "没有找到人。"
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "没有找到人。对于 Matrix，请输入完整 ID，例如 @name:example.org。"
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "无权限"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "未找到权限"
@@ -5422,10 +5422,6 @@ msgstr "未找到权限"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "没有找到匹配所选标签的帖子。"
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7827,6 +7823,10 @@ msgstr "停止观看"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "直播"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "直播已经开始，快来！"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

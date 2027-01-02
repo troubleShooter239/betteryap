@@ -28,23 +28,22 @@ const NAME_KEPT: f32 = 3.0;
 /// The room between the name and its tag and badges.
 const NAME_GAP: f32 = 4.0;
 
+/// The voice channel and the id of whoever is pointed at under it, if
+/// they're streaming.
+pub(super) fn pointed_streamer(app: &crate::app::App) -> Option<(String, String)> {
+    let id = app.pointed.side.as_deref()?;
+    let (room, user) = id.strip_prefix("person:")?.rsplit_once(':')?;
+    app.client
+        .app
+        .voice_person(room, user)
+        .is_some_and(|person| person.streaming && !person.elsewhere)
+        .then(|| (room.to_owned(), user.to_owned()))
+}
+
 /// Asks for the picture of the stream of whoever is pointed at under a
 /// voice channel, if they're streaming.
 pub(crate) fn ask_stream_preview(app: &mut crate::app::App) {
-    let Some((room, user)) = app
-        .pointed
-        .side
-        .as_deref()
-        .and_then(|id| id.strip_prefix("person:")?.rsplit_once(':'))
-    else {
-        return;
-    };
-    let core = &app.client.app;
-    if core
-        .voice_person(room, user)
-        .is_some_and(|person| person.streaming && !person.elsewhere)
-    {
-        let (room, user) = (room.to_owned(), user.to_owned());
+    if let Some((room, user)) = pointed_streamer(app) {
         app.client
             .dispatch(yapfast_core::application::Action::PreviewStream { room, user });
     }
@@ -150,10 +149,12 @@ impl<'a> super::View<'a> {
                     .radius(4.0),
             ),
             kept => container(small(
-                if kept.is_some_and(|kept| kept.answered) {
-                    tr("No preview available")
+                if self.cx.state.stream_preview_barred(room) {
+                    tr("No permission")
+                } else if kept.is_some_and(|kept| kept.answered) {
+                    tr("Stream just started. Get in here!")
                 } else {
-                    tr("Loading preview...")
+                    tr("Loading...")
                 }
                 .to_owned(),
             ))

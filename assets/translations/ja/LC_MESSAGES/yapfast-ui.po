@@ -4535,10 +4535,6 @@ msgstr "ピンされたメッセージを読み込み中..."
 msgid "Loading posts..."
 msgstr "ポストの読み込み中..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "公開サーバーを読み込んでいます..."
@@ -5415,6 +5411,10 @@ msgstr "見つかりません。"
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "見つかりません。Matrix では、完全な ID（例：@name:example.org）を入力してください。"
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "権限なし"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "権限はありませんでした"
@@ -5422,10 +5422,6 @@ msgstr "権限はありませんでした"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "選択したタグに一致する投稿がありません。"
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7827,6 +7823,10 @@ msgstr "視聴を中止"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "配信する"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "配信が開始されました。見に行きましょう！"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

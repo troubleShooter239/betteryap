@@ -4555,10 +4555,6 @@ msgstr "جارٍ تحميل الرسائل المثبتة…"
 msgid "Loading posts..."
 msgstr "تحميل المنشورات..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "تحميل السيرفرات العامة..."
@@ -5435,6 +5431,10 @@ msgstr "لم يتم العثور على أحد."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "لم يتم العثور على أحد. لـ Matrix، أدخل هوية كاملة مثل @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr ""
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "لم يتم العثور على صلاحيات"
@@ -5442,10 +5442,6 @@ msgstr "لم يتم العثور على صلاحيات"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "لم يتم العثور على منشورات تطابق العلامات المختارة."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7852,6 +7848,10 @@ msgstr "إيقاف المراقبة"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "البث"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr ""
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

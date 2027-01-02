@@ -94,6 +94,7 @@ fn a_streams_card_stays_open_under_the_pointer_and_watches_it() {
             user: "dana".into(),
             asked_ms: 0,
             answered: true,
+            misses: 1,
             picture: None,
             game: Some("Factorio".into()),
         });

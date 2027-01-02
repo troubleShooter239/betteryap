@@ -4535,10 +4535,6 @@ msgstr "Memuat pesan yang disematkan…"
 msgid "Loading posts..."
 msgstr "Memuat postingan..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "Memuat server umum..."
@@ -5415,6 +5411,10 @@ msgstr "Tidak ditemukan."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Tidak ditemukan. Untuk Matrix, ketik ID lengkap seperti @name:example.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr ""
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "Tidak ditemukan izin"
@@ -5422,10 +5422,6 @@ msgstr "Tidak ditemukan izin"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "Tidak ada postingan yang sesuai dengan tag yang dipilih."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7827,6 +7823,10 @@ msgstr "Hentikan menonton"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Aliran"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr ""
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

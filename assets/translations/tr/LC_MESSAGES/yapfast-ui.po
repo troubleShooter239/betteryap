@@ -4539,10 +4539,6 @@ msgstr "Bağlı mesajlar yükleniyor..."
 msgid "Loading posts..."
 msgstr "Paylaşım yükleniyor..."
 
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "Loading preview..."
-msgstr ""
-
 #: crates/yapfast-iced/src/discover.rs
 msgid "Loading public servers..."
 msgstr "Genel sunucular yükleniyor..."
@@ -5419,6 +5415,10 @@ msgstr "Kimi bulamadık."
 msgid "No one found. For Matrix, type a full id such as @name:example.org."
 msgstr "Kimi bulamadık. Matrix için tam kimlik girin, örneğin @isim:ornek.org."
 
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "No permission"
+msgstr "İzin yok"
+
 #: crates/yapfast-iced/src/server_settings/roles/editor.rs
 msgid "No permissions found"
 msgstr "İzin bulunmadı"
@@ -5426,10 +5426,6 @@ msgstr "İzin bulunmadı"
 #: crates/yapfast-iced/src/forum.rs
 msgid "No posts match the selected tags."
 msgstr "Seçilen etiketlerle eşleşen paylaşım bulunamadı."
-
-#: crates/yapfast-iced/src/sidebar/voice.rs
-msgid "No preview available"
-msgstr ""
 
 #: crates/yapfast-iced/src/server_settings/moderation.rs
 msgid "No reason provided"
@@ -7832,6 +7828,10 @@ msgstr "İzlemeyi bırak"
 #: crates/yapfast-iced/src/call/details.rs
 msgid "Stream"
 msgstr "Yayın yap"
+
+#: crates/yapfast-iced/src/sidebar/voice.rs
+msgid "Stream just started. Get in here!"
+msgstr "Yayın yeni başladı. Buraya gel!"
 
 #: crates/yapfast-iced/src/call/dock.rs crates/yapfast-iced/src/call/stage/mod.rs
 msgid "Stream Settings"

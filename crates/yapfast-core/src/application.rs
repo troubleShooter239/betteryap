@@ -682,6 +682,8 @@ pub struct StreamPreview {
     pub asked_ms: u64,
     /// Discord answered, with a picture or without.
     pub answered: bool,
+    /// How many times in a row it had none to give.
+    pub misses: u32,
     pub picture: Option<Arc<Picture>>,
     /// The game they're playing, as their presence names it.
     pub game: Option<String>,
@@ -2088,6 +2090,16 @@ impl AppState {
                     || name.split_whitespace().any(|word| word.starts_with(&query))
             })
             .collect()
+    }
+
+    /// Whether Discord keeps the pictures of a voice channel's streams from
+    /// this account: it may not join the channel, and isn't in it.
+    pub fn stream_preview_barred(&self, room: &str) -> bool {
+        !(self.voice.active() && self.voice.room.as_deref() == Some(room))
+            && self
+                .rooms
+                .iter()
+                .any(|known| known.id == room && known.join_locked)
     }
 
     pub fn can_join_voice(&self, id: &str) -> bool {
