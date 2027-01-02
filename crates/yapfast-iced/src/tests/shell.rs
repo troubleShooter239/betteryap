@@ -1127,6 +1127,44 @@ fn the_title_bar_drags_the_window_even_when_the_first_move_leaves_it() {
     );
     assert_eq!(drags(true, false, below), 1, "a quick pull out of the bar");
     assert_eq!(drags(true, true, below), 0, "let go first");
+    let edge = Point::new(210.0, 1.0);
+    assert_eq!(drags(true, false, edge), 1, "onto the edge that resizes");
+}
+
+#[test]
+fn a_finger_drags_and_double_taps_the_title_bar() {
+    use iced::{
+        Event, Point,
+        touch::{Event as Touch, Finger},
+    };
+    let (mut app, _folder) = preview();
+    own_bar(&mut app);
+    let id = Finger(0);
+    let position = Point::new(200.0, 12.0);
+    let press = Event::Touch(Touch::FingerPressed { id, position });
+    let lift = Event::Touch(Touch::FingerLifted { id, position });
+    let to = Point::new(230.0, 200.0);
+    let sent = |before: &[Event]| {
+        let mut ui =
+            iced_test::Simulator::with_size(iced::Settings::default(), app.shell.frame, app.view());
+        ui.point_at(position);
+        ui.simulate(before.iter().cloned());
+        ui.point_at(to);
+        ui.simulate([Event::Touch(Touch::FingerMoved { id, position: to })]);
+        let (mut drags, mut maximizes) = (0, 0);
+        for message in ui.into_messages() {
+            match message {
+                Message::Bar(crate::window_bar::Event::Drag) => drags += 1,
+                Message::Bar(crate::window_bar::Event::Maximize) => maximizes += 1,
+                _ => {}
+            }
+        }
+        (drags, maximizes)
+    };
+    assert_eq!(sent(std::slice::from_ref(&press)), (1, 0), "a pull");
+    assert_eq!(sent(&[press.clone(), lift.clone()]), (0, 0), "a tap");
+    let twice = [press.clone(), lift.clone(), press, lift];
+    assert_eq!(sent(&twice), (0, 1), "two taps");
 }
 
 #[test]

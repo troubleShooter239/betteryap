@@ -72,8 +72,7 @@ pub struct App {
     pub window: Size,
     /// The window itself, the tray and what goes on without the window.
     pub shell: crate::shell::Shell,
-    /// The title bar's inbox, while open, and a press on it that may move
-    /// the window (`window_bar.rs`).
+    /// The title bar's inbox, while open (`window_bar.rs`).
     pub inbox: Option<crate::window_bar::Inbox>,
     /// The pings this account's open rooms hold, newest first, for the
     /// inbox's Mentions tab (`window_bar.rs`).

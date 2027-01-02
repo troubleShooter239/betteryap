@@ -10,6 +10,7 @@ use iced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, renderer,
         widget::{Tree, tree},
     },
+    touch,
 };
 
 use super::{At, Hooks, Inner, Renderer, Wrap, moved_to};
@@ -350,7 +351,7 @@ impl<M: Clone> Grab<M> {
 pub struct GrabState {
     /// Where the button went down on it, until it's let go or grabbed.
     pressed: Option<Point>,
-    last_click: Option<std::time::Instant>,
+    last_click: Option<mouse::Click>,
 }
 
 impl<M: Clone> Hooks<M> for Grab<M> {
@@ -365,7 +366,15 @@ impl<M: Clone> Hooks<M> for Grab<M> {
         child: &mut Inner<'_, '_, M>,
     ) {
         child.update(shell);
-        if let (Some(from), Some(to)) = (state.pressed, moved_to(event, at.cursor))
+        // Landed: the move may end over what lies on top of it, a button or
+        // the window's edge.
+        let moved = matches!(
+            event,
+            iced::Event::Mouse(mouse::Event::CursorMoved { .. })
+                | iced::Event::Touch(touch::Event::FingerMoved { .. })
+        );
+        if moved
+            && let (Some(from), Some(to)) = (state.pressed, at.cursor.land().position())
             && ((to.x - from.x).abs() > GRAB_START || (to.y - from.y).abs() > GRAB_START)
         {
             // The desktop takes the pointer for the move, and the window
@@ -374,24 +383,26 @@ impl<M: Clone> Hooks<M> for Grab<M> {
             shell.publish(self.drag.clone());
         }
         match event {
-            iced::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+            iced::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | iced::Event::Touch(touch::Event::FingerPressed { .. }) => {
                 state.pressed = None;
                 let Some(from) = at.cursor.position_over(at.bounds) else {
                     return;
                 };
-                if state
-                    .last_click
-                    .take()
-                    .is_some_and(|last| last.elapsed() < DOUBLE_CLICK)
-                {
+                let click = mouse::Click::new(from, mouse::Button::Left, state.last_click);
+                if click.kind() == mouse::click::Kind::Double {
+                    state.last_click = None;
                     shell.publish(self.double.clone());
                 } else {
-                    state.last_click = Some(std::time::Instant::now());
+                    state.last_click = Some(click);
                     state.pressed = Some(from);
                 }
                 shell.capture_event();
             }
-            iced::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+            iced::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | iced::Event::Touch(
+                touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. },
+            ) => {
                 state.pressed = None;
             }
             _ => {}
