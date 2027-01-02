@@ -368,8 +368,9 @@ place leads to the page and no further.
   image or preset stays active on upgrade, with matching off. When matching
   is on, the selected built-in theme supplies the icon. Themes without a
   matching icon use Yap. Turning matching off restores the manual choice
-  and shows the built-in themes as preview tiles. Choosing Yap here keeps
-  matching off.
+  and shows the built-in themes as preview tiles, then Monochrome, a
+  near-white logo for dark panels whose other icons are plain white.
+  Choosing Yap here keeps matching off.
   The tray uses the effective application icon by default. Turning off
   “Use the application icon in the tray” reveals the tray's own choices. A previously
   saved different preset or separate custom image starts with the switch
