@@ -93,10 +93,10 @@ impl Hearing {
     }
 
     /// Plays a soundboard sound, 48 kHz interleaved stereo, at its own
-    /// `volume` times the speakers'; not while deafened.
-    pub fn play(&self, samples: Vec<i16>, volume: f32) {
+    /// `volume` times the speakers'; not while deafened. Whether it plays.
+    pub fn play(&self, samples: Vec<i16>, volume: f32) -> bool {
         if self.deafened.load(Ordering::Relaxed) {
-            return;
+            return false;
         }
         let mut sounds = self.sounds.lock().unwrap();
         if sounds.len() == SOUNDS_AT_ONCE {
@@ -107,6 +107,7 @@ impl Hearing {
             at: 0,
             volume,
         });
+        true
     }
 
     /// The Discord users heard speaking just now.
@@ -1818,6 +1819,18 @@ mod tests {
         connection.read_to_string(&mut response).unwrap();
         let body = response.split_once("\r\n\r\n").unwrap().1;
         serde_json::from_str(body).unwrap()
+    }
+
+    #[test]
+    fn deafening_stops_sounds_and_lets_none_start() {
+        let (ended, _) = tokio::sync::mpsc::unbounded_channel();
+        let hearing = Hearing::new(ended);
+        assert!(hearing.play(vec![1000; FRAME_SAMPLES], 1.0));
+        hearing.set_deafened(true);
+        assert!(hearing.sounds.lock().unwrap().is_empty());
+        assert!(!hearing.play(vec![1000; FRAME_SAMPLES], 1.0));
+        hearing.set_deafened(false);
+        assert!(hearing.play(vec![1000; FRAME_SAMPLES], 1.0));
     }
 
     #[test]

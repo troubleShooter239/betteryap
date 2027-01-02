@@ -45,7 +45,7 @@ fn the_own_stream_is_live_in_the_call_once_it_is() {
     let mut state = State::default();
     let cameras = Cameras::start(None);
     let streaming = |state: &State| -> Vec<bool> {
-        discord_participants(&snapshot, "5", "me", state, &[], false, None, &cameras)
+        discord_participants(&snapshot, "5", "me", state, &[], &[], false, None, &cameras)
             .iter()
             .map(|person| person.streaming)
             .collect()
@@ -258,9 +258,29 @@ fn a_mute_while_reconnecting_holds_once_the_call_is_back() {
         phase: Phase::Connected,
         room: Some("discord:10:11".into()),
         muted: false,
+        participants: vec![crate::voice::Participant {
+            id: "1".into(),
+            user: "1".into(),
+            person: "1".into(),
+            local: false,
+            muted: false,
+            deafened: false,
+            server_muted: false,
+            speaking_blocked: false,
+            server_deafened: false,
+            speaking: true,
+            sounding: true,
+            connected: true,
+            problem: None,
+            avatar: None,
+            streaming: false,
+            video: None,
+        }],
         ..State::default()
     };
     reconnecting(&mut state);
+    let person = &state.participants[0];
+    assert!(!person.speaking && !person.sounding, "nobody is heard");
     assert_eq!(state.phase, Phase::Reconnecting);
     assert_eq!(state.room.as_deref(), Some("discord:10:11"));
     for (command, after) in [
