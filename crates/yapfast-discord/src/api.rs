@@ -2813,11 +2813,13 @@ impl Api {
     /// watched. Its address comes from Discord itself, so it may be on a host
     /// [`allowed`] doesn't name; files are fetched without the account's token.
     pub async fn stream_preview_picture(&self, stream_key: &str, limit: usize) -> Result<Vec<u8>> {
-        let path = format!("/streams/{stream_key}/preview");
+        // The web client names the time too, so no older answer is served.
+        let now = chrono::Utc::now().timestamp_millis();
+        let path = format!("/streams/{stream_key}/preview?version={now}");
         let answer = self.json(self.request(Method::GET, &path)).await?;
         let url = answer["url"]
             .as_str()
-            .filter(|url| url.starts_with("https://"))
+            .filter(|url| url.starts_with("https://") || allowed(url).is_ok())
             .context("the stream has no preview")?;
         self.read_file(url, limit).await
     }

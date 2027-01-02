@@ -86,6 +86,7 @@
 // A Go Live stream's video is decrypted and its frames and keyframes
 // counted, and AV1's RTP aggregation and OBU framing are checked too. GET
 // /_control/video lists what each stream received.
+// GET /streams/{key}/preview gives the sunset picture as any running stream's.
 // /_control/voice-move moves Alice's call in the server to another voice
 // server, or with ?channel=ID moves her to that channel on another voice
 // server, as a member who drags her there does (add &code=4022 for a
@@ -3746,6 +3747,7 @@ function gatewayMessage(ws: Socket, text: string) {
       dispatch("GUILD_MEMBERS_CHUNK", {
         guild_id: GUILD,
         members: found.map((user) => member(user)),
+        ...(d.presences ? { presences: found.map((user) => ({ user: { id: user.id }, ...presences[user.id] })) } : {}),
         chunk_index: 0,
         chunk_count: 1,
         not_found: ids.filter((id) => !userById.has(id)),
@@ -6684,6 +6686,14 @@ async function api(req: Request, path: string, origin: string): Promise<Response
     }
     const { properties } = guild();
     return json({ ...properties, roles: serverRoles, emojis: guild().emojis, stickers: [] });
+  }
+
+  // Someone's live stream's preview: where its picture is.
+  if (method === "GET" && (m = path.match(/^\/streams\/([^/]+)\/preview$/))) {
+    const [, server, channel, user] = decodeURIComponent(m[1]!).split(":");
+    const state = voice.get(user ?? "");
+    if (state?.guild !== server || state?.channel !== channel || !state?.self_stream) return notFound();
+    return json({ url: `${origin}/attachments/${GENERAL}/${sunsetFile.id}/${sunsetFile.filename}` });
   }
 
   // A live stream's preview, from its streamer: a JPEG as a data URI.
