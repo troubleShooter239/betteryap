@@ -987,6 +987,7 @@ mod tests {
             server_muted: false,
             server_deafened: false,
             speaking: !local,
+            sounding: false,
             speaking_blocked: false,
             connected: true,
             problem: None,
