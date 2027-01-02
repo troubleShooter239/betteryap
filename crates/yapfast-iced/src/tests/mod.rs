@@ -381,6 +381,24 @@ fn scroll_up(app: &mut App, pixels: f32) {
     });
 }
 
+/// [`long_history`], each message long enough to wrap.
+fn wrapping_history(app: &mut App, count: usize) {
+    long_history(app, count);
+    let body = "word ".repeat(30);
+    change(app, |state| {
+        let messages: Vec<_> = state
+            .messages
+            .iter()
+            .map(|message| {
+                let mut message = (**message).clone();
+                message.body.clone_from(&body);
+                Arc::new(message)
+            })
+            .collect();
+        state.messages = Arc::new(messages);
+    });
+}
+
 /// The message at the view's top, and how far into it the view starts.
 fn at_top(app: &App) -> (String, f32) {
     crate::timeline::scroll::reading(app).expect("reading earlier messages")

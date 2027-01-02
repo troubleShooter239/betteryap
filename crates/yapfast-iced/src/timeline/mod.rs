@@ -524,13 +524,11 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
             // again at the list's width, and what's sized from it (pictures,
             // embeds) follows, as a scroll's report would do; else they kept
             // the old width and ran past the list's edge.
-            if size.width > 0.0 && (size.width - app.timeline.width).abs() > 1.0 {
-                app.timeline.width = size.width;
-                app.timeline.heights.clear();
-                let same = app.timeline.messages.clone();
-                app.measure(&same, true);
+            if size.width <= 0.0 {
+                return Task::none();
             }
-            Task::none()
+            let reading = app.timeline_widened(size.width);
+            scroll::keep_reading(app, reading)
         }
         Event::Measured(heights) => scroll::measured(app, heights),
         Event::Moved(from_end) => {

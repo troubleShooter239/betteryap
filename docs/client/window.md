@@ -298,7 +298,9 @@ clipboard worker.
   that scrolls across), and takes no room from it: iced's own bar is left
   without width. It's 4 px thick and faint; with the pointer over the
   list's last 12 px, or while it's dragged, it thickens to 8 px and its
-  ink gets plainer, over 150 ms. A press on the thumb holds it where it's
+  ink gets plainer, over 150 ms. The outermost 2 of those 12 px are left to
+  a splitter beside the list, except at the window's own edge. A press on
+  the thumb holds it where it's
   pressed, a press beside it brings its middle there, and it follows the
   pointer until the button lifts. It's never shorter than 24 px, and a
   list that holds less than a pixel more than it shows has none.

@@ -114,6 +114,24 @@ impl Track {
         }
     }
 
+    /// Whether `pointer` is on the part of the edge that takes it: all but
+    /// the outer [`INSET`], which a splitter beside the list has. Where the
+    /// list ends with what's `shown` of the window there is no splitter, and
+    /// a pointer thrown against the screen's edge still has the bar.
+    fn hits(&self, pointer: Point, shown: Rectangle) -> bool {
+        let mut edge = self.edge;
+        match self.axis {
+            Axis::Down if edge.x + edge.width + 0.5 < shown.x + shown.width => {
+                edge.width = (edge.width - INSET).max(0.0);
+            }
+            Axis::Across if edge.y + edge.height + 0.5 < shown.y + shown.height => {
+                edge.height = (edge.height - INSET).max(0.0);
+            }
+            _ => {}
+        }
+        edge.contains(pointer)
+    }
+
     /// The thumb, `grown` of the way to its thickest.
     pub fn thumb(&self, grown: f32) -> Rectangle {
         let thick = THIN + (THICK - THIN) * grown;
@@ -198,12 +216,18 @@ pub(super) fn tracks(
 }
 
 impl BarState {
-    /// The bar whose edge `pointer` is over.
-    pub fn under(&self, pointer: Point, tracks: &[Option<Track>; 2]) -> Option<Track> {
+    /// The bar whose edge `pointer` is over, in the `shown` part of the
+    /// window.
+    pub fn under(
+        &self,
+        pointer: Point,
+        tracks: &[Option<Track>; 2],
+        shown: Rectangle,
+    ) -> Option<Track> {
         tracks
             .iter()
             .flatten()
-            .find(|track| track.edge.contains(pointer))
+            .find(|track| track.hits(pointer, shown))
             .copied()
     }
 
@@ -389,5 +413,63 @@ mod tests {
         assert!(bar.point(false, start + GROWS));
         assert!(!bar.frame(start + GROWS * 2));
         assert_eq!(bar.grown, 0.0);
+    }
+
+    #[test]
+    fn the_outer_inset_beside_a_splitter_does_not_hit_the_bar() {
+        let bar = BarState::default();
+        let window = Rectangle::with_size(iced::Size::new(800.0, 600.0));
+        // Right edge is at x = 310.0, EDGE = 12.0, INSET = 2.0:
+        // hits [298.0, 308.0), excludes [308.0, 310.0].
+        let down = list(0.0);
+        assert!(bar.under(Point::new(298.0, 40.0), &down, window).is_some());
+        assert!(bar.under(Point::new(307.9, 40.0), &down, window).is_some());
+        assert!(bar.under(Point::new(308.0, 40.0), &down, window).is_none());
+        assert!(bar.under(Point::new(309.5, 40.0), &down, window).is_none());
+        assert!(bar.under(Point::new(310.0, 40.0), &down, window).is_none());
+
+        // Bottom edge is at y = 420.0, EDGE = 12.0, INSET = 2.0:
+        // hits [408.0, 418.0), excludes [418.0, 420.0].
+        let across_rooms = Rooms {
+            x: Room {
+                offset: 0.0,
+                max: 3600.0,
+            },
+            y: Room::default(),
+        };
+        let across = tracks(
+            Rectangle::new(Point::new(10.0, 20.0), iced::Size::new(300.0, 400.0)),
+            across_rooms,
+            false,
+            true,
+        );
+        assert!(
+            bar.under(Point::new(40.0, 408.0), &across, window)
+                .is_some()
+        );
+        assert!(
+            bar.under(Point::new(40.0, 417.9), &across, window)
+                .is_some()
+        );
+        assert!(
+            bar.under(Point::new(40.0, 418.0), &across, window)
+                .is_none()
+        );
+        assert!(
+            bar.under(Point::new(40.0, 419.5), &across, window)
+                .is_none()
+        );
+        assert!(
+            bar.under(Point::new(40.0, 420.0), &across, window)
+                .is_none()
+        );
+
+        // At the window's own edge there is no splitter: all of it hits.
+        let window = Rectangle::with_size(iced::Size::new(310.0, 420.0));
+        assert!(bar.under(Point::new(309.5, 40.0), &down, window).is_some());
+        assert!(
+            bar.under(Point::new(40.0, 419.5), &across, window)
+                .is_some()
+        );
     }
 }
