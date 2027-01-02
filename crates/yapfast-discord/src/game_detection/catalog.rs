@@ -268,6 +268,40 @@ impl Catalog {
         Ok(found)
     }
 
+    /// For each program's names, the listed game called by the first of them
+    /// that one is, from one read of the list.
+    pub(super) fn named<'a>(
+        &self,
+        programs: impl IntoIterator<Item = &'a Vec<String>>,
+    ) -> Vec<Option<Arc<GameInfo>>> {
+        let programs: Vec<_> = programs.into_iter().collect();
+        let mut best: Vec<Option<(usize, Arc<GameInfo>)>> = vec![None; programs.len()];
+        if let Some(mut file) = self.file.as_ref().filter(|_| !programs.is_empty()) {
+            let read = file
+                .seek(SeekFrom::Start(0))
+                .map_err(Into::into)
+                .and_then(|_| {
+                    read_games(file, |game| {
+                        let key = super::fallback::key(&game.name);
+                        for (names, best) in programs.iter().zip(&mut best) {
+                            if let Some(rank) = names.iter().position(|name| *name == key)
+                                && best.as_ref().is_none_or(|(old, _)| rank < *old)
+                            {
+                                *best = Some((rank, GameInfo::of(&game)));
+                            }
+                        }
+                        Ok(())
+                    })
+                });
+            if let Err(error) = read {
+                tracing::debug!(%error, "could not read the game catalogue for names");
+            }
+        }
+        best.into_iter()
+            .map(|best| best.map(|(_, game)| game))
+            .collect()
+    }
+
     /// Has the rules for the file names of these paths read, all at once,
     /// so matching them doesn't read the list once for each.
     pub(super) fn prepare<'a>(&self, paths: impl IntoIterator<Item = (&'a str, bool)>) {

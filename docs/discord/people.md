@@ -1511,6 +1511,14 @@ name matches the executable in any folder, a full path only there, and
 Windows and Wine paths ignore case. Custom games are this device's, kept in
 `layout.json`, and a change rescans at once.
 
+On Linux, a program none of these matched is matched by name against Discord's
+list: the title Heroic has for it, the product name and description stored in
+its Windows executable, and for Wine games the names of the folders above it,
+up to the Wine drive and leaving out the user's own folder. Heroic's title
+counts for everything in an installed game's folder, but for a game added by
+hand only for the executable chosen. A name the list doesn't have shows
+nothing. The list is read once for all the programs a scan finds.
+
 Settings → Game activity → Never show as a game lists the programs this
 device never shows as the game played, for a program that Discord's list or
 Steam takes for a game and isn't one (`blocked_games` in `layout.json`, handed

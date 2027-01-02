@@ -17,6 +17,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 mod catalog;
 pub mod custom_games;
+mod fallback;
 mod steam;
 use catalog::{Catalog, GameInfo};
 
@@ -571,12 +572,15 @@ impl Detector {
                     .filter(|path| !ignored(path))
                     .map(|path| (path, *wine || windows))
             }));
+        let library = std::cell::LazyCell::new(fallback::library);
+        // What no rule knows, with the names it could be listed under.
+        let mut unnamed = Vec::new();
         for (pid, started, fingerprint, wine, path) in due {
             let Some(process) = system.process(pid) else {
                 continue;
             };
             let game = path.and_then(|path| {
-                let game = custom_match(&self.executables, &path, wine || windows).or_else(|| {
+                let found = custom_match(&self.executables, &path, wine || windows).or_else(|| {
                     if ignored(&path) {
                         return None;
                     }
@@ -588,8 +592,15 @@ impl Detector {
                             self.steam.matches(&cwd.to_string_lossy())
                         })
                 });
+                if cfg!(target_os = "linux") && found.is_none() && !ignored(&path) {
+                    let pid = pid.as_u32();
+                    let names = fallback::candidates(pid, &path, process.cwd(), wine, &library);
+                    if !names.is_empty() {
+                        unnamed.push((pid, path.clone(), wine, names));
+                    }
+                }
                 // What the device never shows isn't a game, whatever matched.
-                game.filter(|game| {
+                found.filter(|game| {
                     !blocked_match(&self.blocked, &path, &game.name, wine || windows)
                 })
             });
@@ -602,6 +613,14 @@ impl Detector {
                     generation: self.generation,
                 },
             );
+        }
+        // One read of the catalogue for all of them, too.
+        let games = self.catalog.named(unnamed.iter().map(|(.., names)| names));
+        for ((pid, path, wine, _), game) in unnamed.iter().zip(games) {
+            let game = game.filter(|game| !blocked_match(&self.blocked, path, &game.name, *wine));
+            if let Some(known) = self.known.get_mut(pid) {
+                known.game = game;
+            }
         }
         self.selection.update(
             self.known.iter().filter_map(|(&pid, known)| {
