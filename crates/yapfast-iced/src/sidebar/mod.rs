@@ -35,7 +35,7 @@ pub(crate) mod voice;
 
 pub(crate) use channels::listed_row_face;
 pub use rows::{Room, SideHeader, SideRow, VOICE_SHOWN, room_icon, side_header, sidebar};
-pub(crate) use voice::ask_stream_preview;
+pub(crate) use voice::{ask_stream_preview, close_stream_card};
 
 /// The sidebar: its header and rows, its viewport, what's dragged in it,
 /// and the filters typed into it and into Browse Channels.

@@ -144,6 +144,19 @@ fn a_streams_card_stays_open_under_the_pointer_and_watches_it() {
         closed(&moved(&[(-150.0, 0.0), (-150.0, -28.0)])),
         "up to the next row"
     );
+    // Watching it, or opening their profile or menu, closes the card.
+    use crate::call::Event;
+    let (room, user) = ("lounge".to_owned(), "dana".to_owned());
+    for event in [
+        Event::ShowPerson(room.clone(), user.clone()),
+        Event::ClickStreamer(room.clone(), user.clone()),
+        Event::Person(room, user, iced::Point::ORIGIN),
+    ] {
+        let _ = app.update(Message::Side(crate::sidebar::Event::Point(id.into(), true)));
+        assert!(app.pointed.side.is_some());
+        let _ = app.update(Message::Call(event));
+        assert!(app.pointed.side.is_none());
+    }
 }
 
 #[test]

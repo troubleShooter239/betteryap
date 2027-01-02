@@ -49,6 +49,14 @@ pub(crate) fn ask_stream_preview(app: &mut crate::app::App) {
     }
 }
 
+/// Closes the card of the stream pointed at, until the pointer comes onto
+/// its row again.
+pub(crate) fn close_stream_card(app: &mut crate::app::App) {
+    if pointed_streamer(app).is_some() {
+        app.pointed.side = None;
+    }
+}
+
 impl<'a> super::View<'a> {
     /// Who is in a busy voice channel, beside its row: a line summing them
     /// up, then each person with their camera and LIVE, the first eight
@@ -162,7 +170,12 @@ impl<'a> super::View<'a> {
             .center_y(STREAM_PREVIEW.height)
             .into(),
         };
-        let mut card = column![picture].spacing(6).padding(8);
+        const PAD: f32 = 8.0;
+        // One width, so the card stays as it is when the game comes.
+        let mut card = column![picture]
+            .spacing(6)
+            .padding(PAD)
+            .width(STREAM_PREVIEW.width + 2.0 * PAD);
         if let Some(game) = kept.and_then(|kept| kept.game.as_deref()) {
             card = card.push(
                 container(
