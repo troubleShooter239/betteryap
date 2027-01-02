@@ -1073,6 +1073,29 @@ impl App {
         self.timeline_reported(viewport.absolute_offset().y, viewport.bounds())
     }
 
+    /// The list is `width` wide: when that changed, the rows are measured
+    /// again. Says what was read before, for `timeline::scroll::keep_reading`;
+    /// nothing while a window opened again has yet to go back to where the
+    /// last one was read (`left_at`), since the view isn't there yet.
+    pub(crate) fn timeline_widened(
+        &mut self,
+        width: f32,
+    ) -> Option<crate::timeline::scroll::Reading> {
+        if (width - self.timeline.width).abs() <= 1.0 {
+            return None;
+        }
+        let reading = if self.timeline.left_at.is_none() {
+            crate::timeline::scroll::reading_at(self)
+        } else {
+            None
+        };
+        self.timeline.width = width;
+        self.timeline.heights.clear();
+        let same = self.timeline.messages.clone();
+        self.measure(&same, true);
+        reading
+    }
+
     /// The list is `from_end` from its end and takes `bounds`, as its last
     /// report says.
     pub(crate) fn timeline_reported(
@@ -1089,22 +1112,7 @@ impl App {
             self.timeline.from_end = from_end;
             self.timeline.at_end = from_end <= timeline::TAIL;
         }
-        let width = bounds.width;
-        let reading = if (width - self.timeline.width).abs() > 1.0 {
-            let reading = self
-                .timeline
-                .left_at
-                .is_none()
-                .then(|| crate::timeline::scroll::reading_at(self))
-                .flatten();
-            self.timeline.width = width;
-            self.timeline.heights.clear();
-            let same = self.timeline.messages.clone();
-            self.measure(&same, true);
-            reading
-        } else {
-            None
-        };
+        let reading = self.timeline_widened(bounds.width);
         // A window opened again, its list at the end: back to the earlier
         // messages the last one was closed on, before the end is reported
         // as read.

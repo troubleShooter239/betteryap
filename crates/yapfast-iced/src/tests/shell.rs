@@ -1410,6 +1410,29 @@ fn a_window_opened_again_goes_back_to_the_messages_it_was_closed_on() {
 }
 
 #[test]
+fn a_window_opened_again_narrower_goes_back_to_the_messages_too() {
+    let (mut app, _folder) = preview();
+    super::wrapping_history(&mut app, 80);
+    super::scroll_up(&mut app, 900.0);
+    let (item, into) = super::at_top(&app);
+    let id = app.shell.window.expect("the window");
+    let _ = app.update(Message::Shell(Event::Closed(id)));
+    app.shell.window = Some(window::Id::unique());
+    // Its width is heard before where its list is: nothing moves for it.
+    let narrow = iced::Size::new(app.timeline.width - 360.0, app.timeline.height);
+    let _ = app.update(Message::Timeline(crate::timeline::Event::Viewport(narrow)));
+    assert!(!app.timeline.moves.flying(), "moved before it went back");
+    let _ = app.timeline_reported(1.0, iced::Rectangle::with_size(narrow));
+    assert_eq!(app.timeline.left_at, None);
+    let (back, offset) = super::at_top(&app);
+    assert_eq!(back, item);
+    assert!(
+        (offset - into).abs() < 0.5,
+        "{offset} px into it, was {into} px"
+    );
+}
+
+#[test]
 fn under_the_desktops_title_bar_discords_bar_stays_without_moving_the_window() {
     let (mut app, _folder) = preview();
     let frame = app.shell.frame;

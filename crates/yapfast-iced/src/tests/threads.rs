@@ -144,20 +144,7 @@ fn resizing_the_timeline_while_scrolled_up_keeps_reading_position() {
     };
     let (mut app, _folder) = preview();
     // Long bodies wrap differently when the timeline narrows.
-    super::long_history(&mut app, 80);
-    let long_body = "word ".repeat(30);
-    change(&mut app, |state| {
-        let messages: Vec<_> = state
-            .messages
-            .iter()
-            .map(|message| {
-                let mut message = (**message).clone();
-                message.body.clone_from(&long_body);
-                Arc::new(message)
-            })
-            .collect();
-        state.messages = Arc::new(messages);
-    });
+    super::wrapping_history(&mut app, 80);
     super::scroll_up(&mut app, 900.0);
     assert!(!app.timeline.at_end, "scrolled up before resize");
     let wide = iced::Size::new(app.timeline.width, app.timeline.height);
