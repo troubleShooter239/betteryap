@@ -11,7 +11,7 @@
 //! Custom emoji ([`with_emoji`]) take the room of their picture in the
 //! text, which is drawn there.
 
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
 
 use iced::{
     Color, Element, Font, Length, Padding,
@@ -19,7 +19,7 @@ use iced::{
     font::Style as FontStyle,
     widget::{Space, column, container, span, stack, text::Span},
 };
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use yapfast_core::{
     blocks::{self, Block, Kind},
     chat::{ChatMessage, Notice, NoticeKind},
@@ -1366,12 +1366,145 @@ struct Style {
     colors: Vec<u32>,
 }
 
+/// Discord strikes only `~~words~~`: with subscript on, the parser reads a
+/// single `~words~` as subscript, which Discord hasn't, so its tildes show as
+/// typed.
+const OPTIONS: Options = Options::ENABLE_STRIKETHROUGH.union(Options::ENABLE_SUBSCRIPT);
+
+/// `markdown` with each pair of `**`, `__` or `~~` that Discord formats and
+/// `CommonMark` doesn't, as in `**From: **Ann` or `snake__case__`, wrapped in
+/// a punctuation mark the text doesn't have, and that mark to take out again.
+/// A delimiter between two punctuation marks may always open and close.
+///
+/// Discord pairs them left to right whatever is beside them, so an opening
+/// one takes the next of its kind in the same paragraph or list item.
+fn guard_delimiters(markdown: &str) -> Option<(String, char)> {
+    if !["**", "__", "~~"]
+        .iter()
+        .any(|pair| markdown.contains(pair))
+    {
+        return None;
+    }
+    let guard = ('\u{2E00}'..='\u{2E2E}').find(|&mark| !markdown.contains(mark))?;
+    // Where delimiters are no delimiters: code, HTML, images and links' addresses.
+    let mut skipped: Vec<Range<usize>> = Vec::new();
+    let mut blocks: Vec<usize> = Vec::new();
+    // Where the text of the link being read ends.
+    let mut link: Option<usize> = None;
+    for (event, range) in Parser::new_ext(markdown, OPTIONS).into_offset_iter() {
+        match event {
+            Event::Start(
+                Tag::Image { .. }
+                | Tag::Link {
+                    link_type: LinkType::Autolink | LinkType::Email,
+                    ..
+                },
+            )
+            | Event::Code(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_) => skipped.push(range.clone()),
+            Event::Start(Tag::Link { .. }) => {
+                link = Some(range.start + 1);
+                continue;
+            }
+            Event::End(TagEnd::Link) => {
+                if let Some(text_end) = link.take() {
+                    skipped.push(text_end..range.end);
+                }
+            }
+            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::Item) => {
+                blocks.push(range.start);
+            }
+            _ => {}
+        }
+        if let Some(text_end) = &mut link {
+            *text_end = range.end.max(*text_end);
+        }
+    }
+    let mut skipped = skipped.into_iter().peekable();
+    let mut blocks = blocks.into_iter().peekable();
+    let bytes = markdown.as_bytes();
+    let mut guarded: Vec<Range<usize>> = Vec::new();
+    let mut open: [Option<Range<usize>>; 3] = [None, None, None];
+    let mut at = 0;
+    while at < bytes.len() {
+        if let Some(skip) = skipped.next_if(|skip| skip.start <= at) {
+            at = at.max(skip.end);
+            continue;
+        }
+        if blocks.next_if(|&start| start <= at).is_some() {
+            open = [None, None, None];
+            continue;
+        }
+        let kind = match bytes[at] {
+            b'*' => 0,
+            b'_' => 1,
+            b'~' => 2,
+            byte => {
+                at += if byte == b'\\' { 2 } else { 1 };
+                continue;
+            }
+        };
+        let length = bytes[at..]
+            .iter()
+            .take_while(|&&byte| byte == bytes[at])
+            .count();
+        let run = at..at + length;
+        at = run.end;
+        // Three asterisks are bold and italic.
+        if length != 2 && (length, kind) != (3, 0) {
+            continue;
+        }
+        let Some(opening) = open[kind].take() else {
+            open[kind] = Some(run);
+            continue;
+        };
+        let before = |run: &Range<usize>| markdown[..run.start].chars().next_back();
+        let after = |run: &Range<usize>| markdown[run.end..].chars().next();
+        if !delimits(after(&opening), before(&opening), kind == 1) {
+            guarded.push(opening);
+        }
+        if !delimits(before(&run), after(&run), kind == 1) {
+            guarded.push(run);
+        }
+    }
+    if guarded.is_empty() {
+        return None;
+    }
+    guarded.sort_unstable_by_key(|run| run.start);
+    let mut out = String::with_capacity(markdown.len() + guarded.len() * 2 * guard.len_utf8());
+    let mut copied = 0;
+    for run in guarded {
+        out.push_str(&markdown[copied..run.start]);
+        out.push(guard);
+        out.push_str(&markdown[run.clone()]);
+        out.push(guard);
+        copied = run.end;
+    }
+    out.push_str(&markdown[copied..]);
+    Some((out, guard))
+}
+
+/// Whether `CommonMark` surely takes a delimiter with these characters on the
+/// side of the text it formats and on the other.
+fn delimits(inside: Option<char>, outside: Option<char>, underscores: bool) -> bool {
+    inside.is_some_and(|inside| {
+        !inside.is_whitespace()
+            && (outside.is_none_or(|c| c.is_whitespace() || c.is_ascii_punctuation())
+                || (!underscores && inside.is_alphanumeric()))
+    })
+}
+
 /// Inline Markdown as runs. Paragraphs and list items keep the line breaks
 /// between them as typed; block syntax Discord hasn't shows as typed.
 fn inline(markdown: &str) -> Vec<Run> {
+    let (source, guard) = match guard_delimiters(markdown) {
+        Some((source, guard)) => (Cow::Owned(source), Some(guard)),
+        None => (Cow::Borrowed(markdown), None),
+    };
     let mut runs: Vec<Run> = Vec::new();
     let mut style = Style::default();
-    // Where the last paragraph or item ended in `markdown`, for the line
+    // Where the last paragraph or item ended in `source`, for the line
     // breaks between it and the next.
     let mut ended: Option<usize> = None;
     // Lists open, each with its next number when ordered.
@@ -1379,6 +1512,10 @@ fn inline(markdown: &str) -> Vec<Run> {
     // Inside block syntax shown as typed, until it ends.
     let mut typed: Option<Range<usize>> = None;
     let push = |runs: &mut Vec<Run>, style: &Style, text: &str, code: bool| {
+        let text: Cow<'_, str> = match guard {
+            Some(guard) if text.contains(guard) => Cow::Owned(text.replace(guard, "")),
+            _ => Cow::Borrowed(text),
+        };
         if text.is_empty() {
             return;
         }
@@ -1407,9 +1544,9 @@ fn inline(markdown: &str) -> Vec<Run> {
             holder: None,
         };
         match runs.last_mut() {
-            Some(last) if last.same_style(&run) => last.text.push_str(text),
+            Some(last) if last.same_style(&run) => last.text.push_str(&text),
             _ => runs.push(Run {
-                text: text.to_owned(),
+                text: text.into_owned(),
                 ..run
             }),
         }
@@ -1418,7 +1555,7 @@ fn inline(markdown: &str) -> Vec<Run> {
     // the start of the next, at least one.
     let breaks = |runs: &mut Vec<Run>, ended: Option<usize>, start: usize| {
         if let Some(end) = ended {
-            let count = markdown
+            let count = source
                 .get(end..start)
                 .map_or(1, |gap| gap.matches('\n').count().max(1));
             push(runs, &Style::default(), &"\n".repeat(count), false);
@@ -1426,12 +1563,8 @@ fn inline(markdown: &str) -> Vec<Run> {
     };
     // Where a block's text ends, before the line breaks it takes in.
     let end =
-        |range: &Range<usize>| range.start + markdown[range.clone()].trim_end_matches('\n').len();
-    // Discord strikes only `~~words~~`: with subscript on, the parser reads
-    // a single `~words~` as subscript, which Discord hasn't, so its tildes
-    // show as typed.
-    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_SUBSCRIPT;
-    for (event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
+        |range: &Range<usize>| range.start + source[range.clone()].trim_end_matches('\n').len();
+    for (event, range) in Parser::new_ext(&source, OPTIONS).into_offset_iter() {
         if let Some(shown) = &typed {
             if range.end <= shown.end && range != *shown {
                 continue;
@@ -1444,12 +1577,12 @@ fn inline(markdown: &str) -> Vec<Run> {
         }
         match event {
             Event::Start(Tag::Heading { .. })
-                if setext_underline(&markdown[range.clone()]).is_some() =>
+                if setext_underline(&source[range.clone()]).is_some() =>
             {
                 breaks(&mut runs, ended.take(), range.start);
             }
             Event::End(TagEnd::Heading(_))
-                if let Some(underline) = setext_underline(&markdown[range.clone()]) =>
+                if let Some(underline) = setext_underline(&source[range.clone()]) =>
             {
                 push(&mut runs, &Style::default(), "\n", false);
                 push(&mut runs, &Style::default(), underline, false);
@@ -1463,13 +1596,13 @@ fn inline(markdown: &str) -> Vec<Run> {
                 | Tag::Table(_),
             ) => {
                 breaks(&mut runs, ended.take(), range.start);
-                let text = markdown[range.clone()].trim_end_matches('\n');
+                let text = source[range.clone()].trim_end_matches('\n');
                 push(&mut runs, &Style::default(), text, false);
                 typed = Some(range);
             }
             Event::Rule => {
                 breaks(&mut runs, ended.take(), range.start);
-                let text = markdown[range.clone()].trim_end_matches('\n');
+                let text = source[range.clone()].trim_end_matches('\n');
                 push(&mut runs, &Style::default(), text, false);
                 ended = Some(end(&range));
             }
@@ -1507,10 +1640,10 @@ fn inline(markdown: &str) -> Vec<Run> {
             }
             // `__text__` is Discord's underline; CommonMark reads it as
             // strong, so the delimiter tells them apart.
-            Event::Start(Tag::Strong) if markdown[range.start..].starts_with("__") => {
+            Event::Start(Tag::Strong) if source[range.start..].starts_with("__") => {
                 style.underline += 1;
             }
-            Event::End(TagEnd::Strong) if markdown[range.start..].starts_with("__") => {
+            Event::End(TagEnd::Strong) if source[range.start..].starts_with("__") => {
                 style.underline = style.underline.saturating_sub(1);
             }
             Event::Start(Tag::Strong) => style.bold += 1,
@@ -1528,14 +1661,14 @@ fn inline(markdown: &str) -> Vec<Run> {
             }
             // An image's text shows as typed, as Discord has none.
             Event::Start(Tag::Image { .. }) => {
-                push(&mut runs, &style, &markdown[range.clone()], false);
+                push(&mut runs, &style, &source[range.clone()], false);
                 typed = Some(range);
             }
             Event::Text(text) => {
                 // Discord's `emoticon` rule keeps the shrug's backslash,
                 // which CommonMark takes as an escape.
-                if markdown[..range.start].ends_with(SHRUG_ESCAPED)
-                    && markdown[range.start..].starts_with(SHRUG_REST)
+                if source[..range.start].ends_with(SHRUG_ESCAPED)
+                    && source[range.start..].starts_with(SHRUG_REST)
                 {
                     push(&mut runs, &style, "\\", false);
                 }
@@ -2435,6 +2568,170 @@ let x = 1;
         assert!(find("both").underline && find("both").bold);
         assert!(find("it").underline && find("it").italic);
         assert!(!find("__code__").underline);
+    }
+
+    #[test]
+    fn discord_delimiters_ignore_flanking_spaces_and_punctuation() {
+        let trailing = runs("**Конец сообщения. **");
+        assert_eq!(trailing.len(), 1);
+        assert_eq!(trailing[0].text, "Конец сообщения. ");
+        assert!(trailing[0].bold);
+
+        let clean = runs("**Конец сообщения.**");
+        assert_eq!(clean.len(), 1);
+        assert_eq!(clean[0].text, "Конец сообщения.");
+        assert!(clean[0].bold);
+
+        let text = "** На датапад бойцов @Игрок пришло сообщение. **";
+        let at = text.find("@Игрок").unwrap();
+        let mentions = [Mentioned {
+            text: "@Игрок".into(),
+            at: vec![at],
+            color: Some(0x123456),
+            target: mention::Target::User("42".into()),
+        }];
+        let with_mention = parse(text, &mentions, 0x00a8fc, "m", |_| false)
+            .parts
+            .remove(0)
+            .runs;
+        assert!(with_mention.iter().all(|run| run.bold), "{with_mention:?}");
+        let mention_run = with_mention
+            .iter()
+            .find(|run| run.text == "@Игрок")
+            .expect("mention run");
+        assert_eq!(mention_run.color, Some(0x123456));
+        assert_eq!(mention_run.link.as_deref(), Some("yapfast:user/42"));
+
+        let label = runs("**От кого: **[RN] SN 1907");
+        assert_eq!(label.len(), 2);
+        assert!(label[0].bold && label[0].text == "От кого: ");
+        assert!(!label[1].bold && label[1].text == "[RN] SN 1907");
+
+        let after_punct = runs("**foo.**bar");
+        assert_eq!(after_punct.len(), 2);
+        assert!(after_punct[0].bold && after_punct[0].text == "foo.");
+        assert!(!after_punct[1].bold && after_punct[1].text == "bar");
+
+        let before_punct = runs("foo**(bar)**");
+        assert_eq!(before_punct.len(), 2);
+        assert!(!before_punct[0].bold && before_punct[0].text == "foo");
+        assert!(before_punct[1].bold && before_punct[1].text == "(bar)");
+
+        let left_to_right = runs("**a **b**");
+        assert_eq!(left_to_right.len(), 2);
+        assert!(left_to_right[0].bold && left_to_right[0].text == "a ");
+        assert!(!left_to_right[1].bold && left_to_right[1].text == "b**");
+
+        let under_trailing = runs("__underline __");
+        assert_eq!(under_trailing.len(), 1);
+        assert!(under_trailing[0].underline && !under_trailing[0].bold);
+        assert_eq!(under_trailing[0].text, "underline ");
+
+        let under_leading = runs("__ underline__");
+        assert_eq!(under_leading.len(), 1);
+        assert!(under_leading[0].underline && !under_leading[0].bold);
+        assert_eq!(under_leading[0].text, " underline");
+
+        let strike_trailing = runs("~~strike ~~");
+        assert_eq!(strike_trailing.len(), 1);
+        assert!(strike_trailing[0].strike && strike_trailing[0].text == "strike ");
+
+        let strike_leading = runs("~~ strike~~");
+        assert_eq!(strike_leading.len(), 1);
+        assert!(strike_leading[0].strike && strike_leading[0].text == " strike");
+
+        let nested = runs("**bold __underline __**");
+        assert_eq!(nested.len(), 2);
+        assert!(nested[0].bold && !nested[0].underline && nested[0].text == "bold ");
+        assert!(nested[1].bold && nested[1].underline && nested[1].text == "underline ");
+
+        let bold_italic = runs("***bold italic***");
+        assert_eq!(bold_italic.len(), 1);
+        assert!(bold_italic[0].bold && bold_italic[0].italic);
+        assert_eq!(bold_italic[0].text, "bold italic");
+
+        let escaped = runs("\\**not bold **");
+        assert!(escaped.iter().all(|run| !run.bold), "{escaped:?}");
+        assert_eq!(
+            escaped.iter().map(|r| r.text.as_str()).collect::<String>(),
+            "**not bold **"
+        );
+
+        let code = runs("`**not bold **`");
+        assert_eq!(code.len(), 1);
+        assert!(code[0].code && !code[0].bold && code[0].text == "**not bold **");
+
+        let url = runs("https://example.com/**foo**/bar");
+        assert!(url.iter().all(|run| !run.bold), "{url:?}");
+        assert!(url.iter().any(|run| {
+            run.link.as_deref() == Some("https://example.com/**foo**/bar")
+                && run.text == "https://example.com/**foo**/bar"
+        }));
+
+        let angle_url = runs("<https://example.com/**foo**>");
+        assert!(angle_url.iter().all(|run| !run.bold), "{angle_url:?}");
+        assert!(angle_url.iter().any(|run| {
+            run.link.as_deref() == Some("https://example.com/**foo**")
+                && run.text == "https://example.com/**foo**"
+        }));
+
+        let masked_url = runs("[label](https://example.com/**foo**)");
+        assert_eq!(masked_url.len(), 1);
+        assert!(!masked_url[0].bold);
+        assert_eq!(masked_url[0].text, "label");
+        assert_eq!(
+            masked_url[0].link.as_deref(),
+            Some("yapfast:leave/https://example.com/**foo**")
+        );
+
+        let four_stars = runs("****");
+        assert_eq!(four_stars.len(), 1);
+        assert!(!four_stars[0].bold && four_stars[0].text == "****");
+    }
+
+    #[test]
+    fn delimiters_pair_inside_words_and_within_their_own_block() {
+        let shown = |text: &str| -> Vec<(String, bool, bool)> {
+            runs(text)
+                .into_iter()
+                .map(|run| (run.text, run.bold, run.underline))
+                .collect()
+        };
+        let run = |text: &str, bold, underline| (text.to_owned(), bold, underline);
+        // Underscores inside words underline too, as Discord's `u` rule has it.
+        assert_eq!(
+            shown("snake__case and __main__"),
+            [
+                run("snake", false, false),
+                run("case and ", false, true),
+                run("main__", false, false),
+            ]
+        );
+        // One kind right inside another.
+        assert_eq!(
+            shown("a**__x: __**b"),
+            [
+                run("a", false, false),
+                run("x: ", true, true),
+                run("b", false, false),
+            ]
+        );
+        // An unpaired one in a list item leaves the next item's alone.
+        assert_eq!(
+            shown("- my__var\n- __init__"),
+            [run("• my__var\n• ", false, false), run("init", false, true),]
+        );
+        // A link's address stays whole while the text after it is formatted.
+        let linked = runs("[docs](https://example.com/__a) __ b __");
+        assert_eq!(
+            linked[0].link.as_deref(),
+            Some("yapfast:leave/https://example.com/__a")
+        );
+        assert!(
+            linked
+                .last()
+                .is_some_and(|run| run.underline && run.text == " b ")
+        );
     }
 
     #[test]
