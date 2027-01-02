@@ -19,7 +19,7 @@ use iced::{
     font::Style as FontStyle,
     widget::{Space, column, container, span, stack, text::Span},
 };
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use yapfast_core::{
     blocks::{self, Block, Kind},
     chat::{ChatMessage, Notice, NoticeKind},
@@ -1366,386 +1366,142 @@ struct Style {
     colors: Vec<u32>,
 }
 
-/// Insert an unused Unicode non-character sentinel next to Discord-style `**`,
-/// `__`, and `~~` delimiters whose surrounding whitespace or punctuation
-/// breaks CommonMark's flanking rules, so `pulldown_cmark` still formats them
-/// as Discord does.
+/// Discord strikes only `~~words~~`: with subscript on, the parser reads a
+/// single `~words~` as subscript, which Discord hasn't, so its tildes show as
+/// typed.
+const OPTIONS: Options = Options::ENABLE_STRIKETHROUGH.union(Options::ENABLE_SUBSCRIPT);
+
+/// `markdown` with each pair of `**`, `__` or `~~` that Discord formats and
+/// `CommonMark` doesn't, as in `**From: **Ann` or `snake__case__`, wrapped in
+/// a punctuation mark the text doesn't have, and that mark to take out again.
+/// A delimiter between two punctuation marks may always open and close.
 ///
-/// Returns the original borrow and `None` when nothing needs guarding.
-fn guard_discord_delimiters(markdown: &str) -> (Cow<'_, str>, Option<char>) {
-    if !markdown.contains("**") && !markdown.contains("__") && !markdown.contains("~~") {
-        return (Cow::Borrowed(markdown), None);
+/// Discord pairs them left to right whatever is beside them, so an opening
+/// one takes the next of its kind in the same paragraph or list item.
+fn guard_delimiters(markdown: &str) -> Option<(String, char)> {
+    if !["**", "__", "~~"]
+        .iter()
+        .any(|pair| markdown.contains(pair))
+    {
+        return None;
     }
-    let Some(guard) = ('\u{FDD0}'..='\u{FDEF}').find(|&c| !markdown.contains(c)) else {
-        return (Cow::Borrowed(markdown), None);
-    };
+    let guard = ('\u{2E00}'..='\u{2E2E}').find(|&mark| !markdown.contains(mark))?;
+    // Where delimiters are no delimiters: code, HTML, images and links' addresses.
+    let mut skipped: Vec<Range<usize>> = Vec::new();
+    let mut blocks: Vec<usize> = Vec::new();
+    // Where the text of the link being read ends.
+    let mut link: Option<usize> = None;
+    for (event, range) in Parser::new_ext(markdown, OPTIONS).into_offset_iter() {
+        match event {
+            Event::Start(
+                Tag::Image { .. }
+                | Tag::Link {
+                    link_type: LinkType::Autolink | LinkType::Email,
+                    ..
+                },
+            )
+            | Event::Code(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_) => skipped.push(range.clone()),
+            Event::Start(Tag::Link { .. }) => {
+                link = Some(range.start + 1);
+                continue;
+            }
+            Event::End(TagEnd::Link) => {
+                if let Some(text_end) = link.take() {
+                    skipped.push(text_end..range.end);
+                }
+            }
+            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::Item) => {
+                blocks.push(range.start);
+            }
+            _ => {}
+        }
+        if let Some(text_end) = &mut link {
+            *text_end = range.end.max(*text_end);
+        }
+    }
+    let mut skipped = skipped.into_iter().peekable();
+    let mut blocks = blocks.into_iter().peekable();
     let bytes = markdown.as_bytes();
-    let mut insertions: Vec<usize> = Vec::new();
-    let mut open_star: Option<(usize, usize)> = None;
-    let mut open_under: Option<(usize, usize)> = None;
-    let mut open_tilde: Option<(usize, usize)> = None;
-    let mut i = 0;
-
-    while i < bytes.len() {
-        let b = bytes[i];
-        // Backslash escape: skip `\` and the next UTF-8 character.
-        if b == b'\\' {
-            i += 1;
-            if let Some(ch) = markdown[i..].chars().next() {
-                i += ch.len_utf8();
-            }
+    let mut guarded: Vec<Range<usize>> = Vec::new();
+    let mut open: [Option<Range<usize>>; 3] = [None, None, None];
+    let mut at = 0;
+    while at < bytes.len() {
+        if let Some(skip) = skipped.next_if(|skip| skip.start <= at) {
+            at = at.max(skip.end);
             continue;
         }
-        // Inline code span: a run of N backticks closes at the next run of
-        // exact length N; an unclosed run is literal text.
-        if b == b'`' {
-            let run = count_byte(bytes, i, b'`');
-            let mut j = i + run;
-            let mut closed = None;
-            while j < bytes.len() {
-                if bytes[j] == b'`' {
-                    let close_run = count_byte(bytes, j, b'`');
-                    if close_run == run {
-                        closed = Some(j + close_run);
-                        break;
-                    }
-                    j += close_run;
-                } else {
-                    j += 1;
-                }
-            }
-            i = closed.unwrap_or(i + run);
+        if blocks.next_if(|&start| start <= at).is_some() {
+            open = [None, None, None];
             continue;
         }
-        // Link destination `](...)`: leave URLs with `__`, `**`, or `~~` alone.
-        if b == b']'
-            && bytes.get(i + 1) == Some(&b'(')
-            && let Some(end) = skip_link_destination(bytes, i + 2)
-        {
-            i = end;
-            continue;
-        }
-        // Autolinks `<scheme:...>` and inline HTML tags (`<font ...>`, `</font>`),
-        // without swallowing bare comparisons like `a < 3`.
-        if b == b'<'
-            && let Some(end) = skip_angle_span(bytes, i)
-        {
-            i = end;
-            continue;
-        }
-        // Paragraph breaks reset open delimiters because `pulldown_cmark` splits
-        // paragraphs across blank lines.
-        if b == b'\n' {
-            let mut j = i + 1;
-            while j < bytes.len() && matches!(bytes[j], b' ' | b'\t') {
-                j += 1;
-            }
-            if bytes.get(j) == Some(&b'\n') {
-                open_star = None;
-                open_under = None;
-                open_tilde = None;
-                i = j + 1;
+        let kind = match bytes[at] {
+            b'*' => 0,
+            b'_' => 1,
+            b'~' => 2,
+            byte => {
+                at += if byte == b'\\' { 2 } else { 1 };
                 continue;
             }
-            i += 1;
+        };
+        let length = bytes[at..]
+            .iter()
+            .take_while(|&&byte| byte == bytes[at])
+            .count();
+        let run = at..at + length;
+        at = run.end;
+        // Three asterisks are bold and italic.
+        if length != 2 && (length, kind) != (3, 0) {
             continue;
         }
-        if b == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
-            let mut j = i + 2;
-            while j < bytes.len() && matches!(bytes[j], b' ' | b'\t') {
-                j += 1;
-            }
-            if bytes.get(j) == Some(&b'\r') && bytes.get(j + 1) == Some(&b'\n') {
-                open_star = None;
-                open_under = None;
-                open_tilde = None;
-                i = j + 2;
-                continue;
-            }
-            i += 2;
+        let Some(opening) = open[kind].take() else {
+            open[kind] = Some(run);
             continue;
+        };
+        let before = |run: &Range<usize>| markdown[..run.start].chars().next_back();
+        let after = |run: &Range<usize>| markdown[run.end..].chars().next();
+        if !delimits(after(&opening), before(&opening), kind == 1) {
+            guarded.push(opening);
         }
-        // Delimiter runs: `**`, `__`, `~~`, plus `***` for `*` (outer `*` stays
-        // italic while the inner `**` gets bold). Runs of 4+ stay literal.
-        if matches!(b, b'*' | b'_' | b'~') {
-            let run = count_byte(bytes, i, b);
-            let delim_start = i;
-            let delim_end = i + run;
-            if run == 2 || (b == b'*' && run == 3) {
-                let open_slot = match b {
-                    b'*' => &mut open_star,
-                    b'_' => &mut open_under,
-                    _ => &mut open_tilde,
-                };
-                if let Some((open_start, open_end)) = open_slot.take() {
-                    let open_before = markdown[..open_start].chars().next_back();
-                    let open_after = markdown[open_end..].chars().next();
-                    if !is_left_flanking(open_before, open_after) {
-                        insertions.push(open_end);
-                    }
-                    let close_before = markdown[..delim_start].chars().next_back();
-                    let close_after = markdown[delim_end..].chars().next();
-                    if !is_right_flanking(close_before, close_after) {
-                        insertions.push(delim_start);
-                    }
-                } else {
-                    *open_slot = Some((delim_start, delim_end));
-                }
-            }
-            i = delim_end;
-            continue;
+        if !delimits(before(&run), after(&run), kind == 1) {
+            guarded.push(run);
         }
-        i += 1;
     }
-
-    if insertions.is_empty() {
-        return (Cow::Borrowed(markdown), None);
+    if guarded.is_empty() {
+        return None;
     }
-    insertions.sort_unstable();
-    insertions.dedup();
-    let mut out = String::with_capacity(markdown.len() + insertions.len() * guard.len_utf8());
+    guarded.sort_unstable_by_key(|run| run.start);
+    let mut out = String::with_capacity(markdown.len() + guarded.len() * 2 * guard.len_utf8());
     let mut copied = 0;
-    for at in insertions {
-        out.push_str(&markdown[copied..at]);
+    for run in guarded {
+        out.push_str(&markdown[copied..run.start]);
         out.push(guard);
-        copied = at;
+        out.push_str(&markdown[run.clone()]);
+        out.push(guard);
+        copied = run.end;
     }
     out.push_str(&markdown[copied..]);
-    (Cow::Owned(out), Some(guard))
+    Some((out, guard))
 }
 
-fn count_byte(bytes: &[u8], start: usize, target: u8) -> usize {
-    bytes[start..].iter().take_while(|&&b| b == target).count()
-}
-
-fn is_cm_punctuation(c: char) -> bool {
-    c.is_ascii_punctuation() || (!c.is_alphanumeric() && !c.is_whitespace() && !c.is_control())
-}
-
-fn is_left_flanking(before: Option<char>, after: Option<char>) -> bool {
-    let Some(after) = after else {
-        return false;
-    };
-    if after.is_whitespace() {
-        return false;
-    }
-    if is_cm_punctuation(after) {
-        return before.is_none_or(|c| c.is_whitespace() || is_cm_punctuation(c));
-    }
-    true
-}
-
-fn is_right_flanking(before: Option<char>, after: Option<char>) -> bool {
-    let Some(before) = before else {
-        return false;
-    };
-    if before.is_whitespace() {
-        return false;
-    }
-    if is_cm_punctuation(before) {
-        return after.is_none_or(|c| c.is_whitespace() || is_cm_punctuation(c));
-    }
-    true
-}
-
-/// Skip the `(dest)` part of a Markdown link destination starting just after `](`.
-fn skip_link_destination(bytes: &[u8], start: usize) -> Option<usize> {
-    let mut j = start;
-    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t' | b'\r' | b'\n') {
-        j += 1;
-    }
-    if bytes.get(j) == Some(&b'<') {
-        j += 1;
-        let mut closed = false;
-        while j < bytes.len() {
-            match bytes[j] {
-                b'\\' if j + 1 < bytes.len() => j += 2,
-                b'>' => {
-                    j += 1;
-                    closed = true;
-                    break;
-                }
-                b'\n' | b'\r' | b'<' => return None,
-                _ => j += 1,
-            }
-        }
-        if !closed {
-            return None;
-        }
-    } else {
-        let mut depth = 0usize;
-        while j < bytes.len() {
-            match bytes[j] {
-                b'\\' if j + 1 < bytes.len() => j += 2,
-                b'(' => {
-                    depth += 1;
-                    j += 1;
-                }
-                b')' => {
-                    if depth == 0 {
-                        return Some(j + 1);
-                    }
-                    depth -= 1;
-                    j += 1;
-                }
-                b' ' | b'\t' | b'\r' | b'\n' => {
-                    if depth != 0 {
-                        return None;
-                    }
-                    break;
-                }
-                _ => j += 1,
-            }
-        }
-    }
-    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t' | b'\r' | b'\n') {
-        j += 1;
-    }
-    // Optional link title `"..."`, `'...'`, or `(...)`.
-    if let Some(&open) = bytes.get(j)
-        && let Some(close) = match open {
-            b'"' => Some(b'"'),
-            b'\'' => Some(b'\''),
-            b'(' => Some(b')'),
-            _ => None,
-        }
-    {
-        j += 1;
-        let mut closed = false;
-        while j < bytes.len() {
-            match bytes[j] {
-                b'\\' if j + 1 < bytes.len() => j += 2,
-                b if b == close => {
-                    j += 1;
-                    closed = true;
-                    break;
-                }
-                _ => j += 1,
-            }
-        }
-        if !closed {
-            return None;
-        }
-        while j < bytes.len() && matches!(bytes[j], b' ' | b'\t' | b'\r' | b'\n') {
-            j += 1;
-        }
-    }
-    (bytes.get(j) == Some(&b')')).then_some(j + 1)
-}
-
-/// Skip an autolink `<scheme:...>` / email autolink or an inline HTML tag
-/// (`<font color="#...">`, `</font>`) starting at `<`.
-fn skip_angle_span(bytes: &[u8], start: usize) -> Option<usize> {
-    let &first = bytes.get(start + 1)?;
-    if first == b'/' {
-        let mut j = start + 2;
-        if !bytes.get(j).is_some_and(u8::is_ascii_alphabetic) {
-            return None;
-        }
-        while bytes
-            .get(j)
-            .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'-')
-        {
-            j += 1;
-        }
-        while bytes.get(j).is_some_and(|b| matches!(b, b' ' | b'\t')) {
-            j += 1;
-        }
-        return (bytes.get(j) == Some(&b'>')).then_some(j + 1);
-    }
-    if !first.is_ascii_alphabetic() {
-        return None;
-    }
-    let mut j = start + 2;
-    while bytes
-        .get(j)
-        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'-')
-    {
-        j += 1;
-    }
-    let next = *bytes.get(j)?;
-    // Autolink (`<scheme:...>` or `<user@host>`): no whitespace or `<` before `>`.
-    if matches!(next, b':' | b'+' | b'.' | b'@') {
-        let mut saw_sep = matches!(next, b':' | b'@');
-        while let Some(&b) = bytes.get(j) {
-            if b == b'>' {
-                return saw_sep.then_some(j + 1);
-            }
-            if b.is_ascii_whitespace() || b == b'<' || b.is_ascii_control() {
-                return None;
-            }
-            saw_sep |= matches!(b, b':' | b'@');
-            j += 1;
-        }
-        return None;
-    }
-    // Inline HTML opening or self-closing tag.
-    loop {
-        match *bytes.get(j)? {
-            b'>' => return Some(j + 1),
-            b'/' => return (bytes.get(j + 1) == Some(&b'>')).then_some(j + 2),
-            b' ' | b'\t' | b'\r' | b'\n' => {
-                while bytes
-                    .get(j)
-                    .is_some_and(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
-                {
-                    j += 1;
-                }
-                let attr = *bytes.get(j)?;
-                if matches!(attr, b'>' | b'/') {
-                    continue;
-                }
-                if !(attr.is_ascii_alphabetic() || attr == b'_' || attr == b':') {
-                    return None;
-                }
-                while bytes.get(j).is_some_and(|b| {
-                    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'-')
-                }) {
-                    j += 1;
-                }
-                while bytes.get(j).is_some_and(|b| matches!(b, b' ' | b'\t')) {
-                    j += 1;
-                }
-                if bytes.get(j) == Some(&b'=') {
-                    j += 1;
-                    while bytes.get(j).is_some_and(|b| matches!(b, b' ' | b'\t')) {
-                        j += 1;
-                    }
-                    match *bytes.get(j)? {
-                        q @ (b'"' | b'\'') => {
-                            j += 1;
-                            let mut closed = false;
-                            while let Some(&b) = bytes.get(j) {
-                                j += 1;
-                                if b == q {
-                                    closed = true;
-                                    break;
-                                }
-                            }
-                            if !closed {
-                                return None;
-                            }
-                        }
-                        _ => {
-                            while bytes.get(j).is_some_and(|b| {
-                                !b.is_ascii_whitespace()
-                                    && !matches!(b, b'"' | b'\'' | b'=' | b'<' | b'>' | b'`')
-                            }) {
-                                j += 1;
-                            }
-                        }
-                    }
-                }
-            }
-            _ => return None,
-        }
-    }
+/// Whether `CommonMark` surely takes a delimiter with these characters on the
+/// side of the text it formats and on the other.
+fn delimits(inside: Option<char>, outside: Option<char>, underscores: bool) -> bool {
+    inside.is_some_and(|inside| {
+        !inside.is_whitespace()
+            && (outside.is_none_or(|c| c.is_whitespace() || c.is_ascii_punctuation())
+                || (!underscores && inside.is_alphanumeric()))
+    })
 }
 
 /// Inline Markdown as runs. Paragraphs and list items keep the line breaks
 /// between them as typed; block syntax Discord hasn't shows as typed.
 fn inline(markdown: &str) -> Vec<Run> {
-    let (source, guard) = guard_discord_delimiters(markdown);
+    let (source, guard) = match guard_delimiters(markdown) {
+        Some((source, guard)) => (Cow::Owned(source), Some(guard)),
+        None => (Cow::Borrowed(markdown), None),
+    };
     let mut runs: Vec<Run> = Vec::new();
     let mut style = Style::default();
     // Where the last paragraph or item ended in `source`, for the line
@@ -1757,7 +1513,7 @@ fn inline(markdown: &str) -> Vec<Run> {
     let mut typed: Option<Range<usize>> = None;
     let push = |runs: &mut Vec<Run>, style: &Style, text: &str, code: bool| {
         let text: Cow<'_, str> = match guard {
-            Some(g) if text.contains(g) => Cow::Owned(text.replace(g, "")),
+            Some(guard) if text.contains(guard) => Cow::Owned(text.replace(guard, "")),
             _ => Cow::Borrowed(text),
         };
         if text.is_empty() {
@@ -1808,11 +1564,7 @@ fn inline(markdown: &str) -> Vec<Run> {
     // Where a block's text ends, before the line breaks it takes in.
     let end =
         |range: &Range<usize>| range.start + source[range.clone()].trim_end_matches('\n').len();
-    // Discord strikes only `~~words~~`: with subscript on, the parser reads
-    // a single `~words~` as subscript, which Discord hasn't, so its tildes
-    // show as typed.
-    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_SUBSCRIPT;
-    for (event, range) in Parser::new_ext(&source, options).into_offset_iter() {
+    for (event, range) in Parser::new_ext(&source, OPTIONS).into_offset_iter() {
         if let Some(shown) = &typed {
             if range.end <= shown.end && range != *shown {
                 continue;
@@ -2935,6 +2687,51 @@ let x = 1;
         let four_stars = runs("****");
         assert_eq!(four_stars.len(), 1);
         assert!(!four_stars[0].bold && four_stars[0].text == "****");
+    }
+
+    #[test]
+    fn delimiters_pair_inside_words_and_within_their_own_block() {
+        let shown = |text: &str| -> Vec<(String, bool, bool)> {
+            runs(text)
+                .into_iter()
+                .map(|run| (run.text, run.bold, run.underline))
+                .collect()
+        };
+        let run = |text: &str, bold, underline| (text.to_owned(), bold, underline);
+        // Underscores inside words underline too, as Discord's `u` rule has it.
+        assert_eq!(
+            shown("snake__case and __main__"),
+            [
+                run("snake", false, false),
+                run("case and ", false, true),
+                run("main__", false, false),
+            ]
+        );
+        // One kind right inside another.
+        assert_eq!(
+            shown("a**__x: __**b"),
+            [
+                run("a", false, false),
+                run("x: ", true, true),
+                run("b", false, false),
+            ]
+        );
+        // An unpaired one in a list item leaves the next item's alone.
+        assert_eq!(
+            shown("- my__var\n- __init__"),
+            [run("• my__var\n• ", false, false), run("init", false, true),]
+        );
+        // A link's address stays whole while the text after it is formatted.
+        let linked = runs("[docs](https://example.com/__a) __ b __");
+        assert_eq!(
+            linked[0].link.as_deref(),
+            Some("yapfast:leave/https://example.com/__a")
+        );
+        assert!(
+            linked
+                .last()
+                .is_some_and(|run| run.underline && run.text == " b ")
+        );
     }
 
     #[test]
