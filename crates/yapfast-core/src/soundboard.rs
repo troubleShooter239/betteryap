@@ -279,13 +279,17 @@ impl Soundboard {
                     }
                 };
                 let samples = tokio::task::spawn_blocking(move || decode(&data)).await??;
-                if let Some(by) = by {
-                    let until = Instant::now() + length(samples.len());
-                    let mut playing = playing.lock().unwrap();
+                let length = length(samples.len());
+                // Held over both, so that deafening in between still
+                // silences it.
+                let mut playing = playing.lock().unwrap();
+                if hearing.play(samples, volume)
+                    && let Some(by) = by
+                {
+                    let until = Instant::now() + length;
                     let last = playing.entry(by).or_insert(until);
                     *last = until.max(*last);
                 }
-                hearing.play(samples, volume);
                 anyhow::Ok(())
             };
             if let Err(error) = played.await {
@@ -296,6 +300,11 @@ impl Soundboard {
                 );
             }
         });
+    }
+
+    /// Nobody has a sound playing any more, as deafening stops them all.
+    pub(crate) fn silence(&self) {
+        self.playing.lock().unwrap().clear();
     }
 
     /// Who has a sound playing now, by user id.

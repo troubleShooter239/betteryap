@@ -390,6 +390,7 @@ fn reconnecting(state: &mut State) {
     let mut participants = std::mem::take(&mut state.participants);
     for person in &mut participants {
         person.speaking = false;
+        person.sounding = false;
         person.streaming &= !person.local;
         person.video = None;
     }
@@ -870,6 +871,7 @@ async fn attempt(
                             state.muted = true;
                             state.deafened = true;
                             hearing.set_deafened(true);
+                            soundboard.silence();
                             Watch::hear(&mut watches, false);
                         }
                         Some(Command::Devices) => { let _ = devices(state); }

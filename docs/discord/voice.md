@@ -611,7 +611,8 @@ the file (`Video::open_sound`), resampled to 48 kHz stereo and cut at
 6 s, Discord's limit being 5.2 s. A call keeps the files it downloaded,
 up to 2 MiB, to play them again, and lets them go when it ends. While a sound
 plays, whoever played it has a blue ring in place of the green one of
-speaking, for as long as the sound decoded lasts (`Soundboard::sounding`).
+speaking, for as long as the sound decoded lasts or until deafening stops
+it (`Soundboard::sounding`).
 
 As a call connects, Yapfast asks for Discord's own sounds with
 `GET /soundboard-default-sounds`, once a session, and for the server's with
