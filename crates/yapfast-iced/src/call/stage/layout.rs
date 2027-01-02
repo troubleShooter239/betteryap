@@ -634,6 +634,22 @@ mod tests {
     }
 
     #[test]
+    fn a_soundboard_sound_rings_blue_over_speaking_and_muted_or_not() {
+        let blue = Some(crate::style::hex(crate::style::BLURPLE));
+        let live = Color::WHITE;
+        let mut ana = person("ana", false, false, false);
+        assert_eq!(ring_ink(&ana, live), None);
+        ana.speaking = true;
+        assert_eq!(ring_ink(&ana, live), Some(live));
+        ana.sounding = true;
+        assert_eq!(ring_ink(&ana, live), blue);
+        ana.muted = true;
+        assert_eq!(ring_ink(&ana, live), blue);
+        ana.connected = false;
+        assert_eq!(ring_ink(&ana, live), None);
+    }
+
+    #[test]
     fn a_stream_takes_its_own_tile_only_beside_a_camera() {
         let people = [
             person("me", true, true, true),

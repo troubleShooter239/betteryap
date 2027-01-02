@@ -1029,7 +1029,7 @@ fn stage_tile(
                         crate::fonts::BOLD,
                         true,
                         None,
-                        (full && speaking(person)).then_some(theme.live),
+                        ring_ink(person, theme.live).filter(|_| full),
                     ),
                 ),
             )

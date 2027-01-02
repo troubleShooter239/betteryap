@@ -33,7 +33,7 @@ The call's views and what they do are in `call/`.
   avatar until its first frame, and keeps its last if frames stop), a green ring while the
   person speaks (Discord's blue while a soundboard sound of theirs plays),
   their name and marks, LIVE and how many watch. On a
-  full-screen stream the green ring goes around the streamer's name chip
+  full-screen stream the ring goes around the streamer's name chip
   at the bottom left, leaving the edges of the screen clear. A stream
   not watched offers Watch stream, and while another is watched the eye
   with a plus beside it (Start watching multiple streams), which watches
