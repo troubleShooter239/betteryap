@@ -8,6 +8,8 @@ use std::{
 
 use serde_json::Value;
 
+/// Heroic's games: where each is, lowercase, and its title. A folder ends in
+/// `/` and has all in it; anything else is one executable.
 pub(super) type Library = Vec<(String, String)>;
 
 const SKIP: &[&str] = &[
@@ -69,11 +71,14 @@ fn read(root: &Path, library: &mut Library) {
     }
     let added = json(&root.join("sideload_apps/library.json"));
     for game in added["games"].as_array().into_iter().flatten() {
-        let executable = game["install"]["executable"].as_str();
-        let directory = executable
-            .and_then(|path| path.rsplit_once('/'))
-            .map(|p| p.0);
-        entry(library, directory, game["title"].as_str());
+        // Only the program itself: one added by hand can sit in a folder it
+        // shares, such as Downloads or /usr/bin.
+        let executable = game["install"]["executable"].as_str().map(clean);
+        if let (Some(executable), Some(title)) = (executable, game["title"].as_str())
+            && executable.len() > 1
+        {
+            library.push((executable.to_lowercase(), title.to_owned()));
+        }
     }
 }
 
@@ -96,7 +101,6 @@ const FOLDERS: &[&str] = &[
     "documents",
     "desktop",
     "home",
-    "drivec",
     "programfiles",
     "programfilesx86",
     "users",
@@ -185,6 +189,29 @@ fn titles(path: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The title of the library's game this lowercase path is, or is in.
+fn library_title<'a>(library: &'a Library, path: &str) -> Option<&'a str> {
+    library
+        .iter()
+        .filter(|(place, _)| path == place || (place.ends_with('/') && path.starts_with(place)))
+        .max_by_key(|(place, _)| place.len())
+        .map(|(_, title)| title.as_str())
+}
+
+/// The names of the folders a program is in, the nearest first. Those above
+/// a Wine drive name its prefix, which launchers and tools run in as well,
+/// and the user's own folder isn't a game's.
+fn folder_names(path: &str, user: &str) -> Vec<String> {
+    path.rsplit('/')
+        .skip(1)
+        .take_while(|folder| !folder.eq_ignore_ascii_case("drive_c"))
+        .map(key)
+        .filter(|name| *name != user && !FOLDERS.contains(&name.as_str()))
+        .take(4)
+        .filter(|name| name.len() >= 4)
+        .collect()
+}
+
 /// Names the game could be listed under, the likeliest first.
 pub(super) fn candidates(
     pid: u32,
@@ -205,23 +232,19 @@ pub(super) fn candidates(
     if SKIP.iter().any(|part| lower.contains(part)) {
         return Vec::new();
     }
-    let title = library
-        .iter()
-        .filter(|(directory, _)| lower.starts_with(directory))
-        .max_by_key(|(directory, _)| directory.len())
-        .map(|(_, title)| key(title));
+    let title = library_title(library, &lower).map(key);
     let stored = wine
         .then(|| exe_file(pid, &path))
         .flatten()
         .map(|file| titles(&file))
         .unwrap_or_default();
-    let folders = path
-        .rsplit('/')
-        .skip(1)
-        .filter(|_| wine)
-        .map(key)
-        .filter(|name| !FOLDERS.contains(&name.as_str()))
-        .take(4);
+    let folders = if wine {
+        let home = env::var_os("HOME").unwrap_or_default();
+        let user = Path::new(&home).file_name().unwrap_or_default();
+        folder_names(&path, &key(&user.to_string_lossy()))
+    } else {
+        Vec::new()
+    };
     title
         .into_iter()
         .chain(stored.iter().map(|name| key(name)))
@@ -252,5 +275,73 @@ mod tests {
         let file = tempfile::NamedTempFile::new().unwrap();
         std::fs::write(file.path(), exe).unwrap();
         assert_eq!(titles(file.path()), ["Red Dead Redemption 2"]);
+    }
+
+    #[test]
+    fn a_program_added_to_heroic_names_only_itself() {
+        let heroic = tempfile::tempdir().unwrap();
+        std::fs::create_dir(heroic.path().join("sideload_apps")).unwrap();
+        std::fs::write(
+            heroic.path().join("sideload_apps/library.json"),
+            r#"{"games":[{"title":"Hades","install":{"executable":"/usr/bin/Hades"}}]}"#,
+        )
+        .unwrap();
+        std::fs::create_dir(heroic.path().join("gog_store")).unwrap();
+        std::fs::write(
+            heroic.path().join("gog_store/installed.json"),
+            r#"{"installed":[{"install_path":"/games/Stray"}]}"#,
+        )
+        .unwrap();
+        let mut library = Library::new();
+        read(heroic.path(), &mut library);
+        assert_eq!(library_title(&library, "/usr/bin/hades"), Some("Hades"));
+        assert_eq!(library_title(&library, "/usr/bin/bash"), None);
+        assert_eq!(library_title(&library, "/games/stray/bin/x"), Some("Stray"));
+        assert_eq!(library_title(&library, "/games/stray2/x"), None);
+    }
+
+    #[test]
+    fn folders_name_a_game_but_not_its_prefix_or_the_user() {
+        assert_eq!(
+            folder_names("/home/rust/Games/Red Dead Redemption 2/RDR2.exe", "rust"),
+            ["reddeadredemption2"]
+        );
+        assert_eq!(
+            folder_names(
+                "/home/rust/Games/overwatch/drive_c/Program Files (x86)/Battle.net/Battle.net.exe",
+                "rust"
+            ),
+            ["battlenet"]
+        );
+    }
+
+    #[test]
+    fn names_are_looked_up_for_several_programs_at_once() {
+        let list = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(
+            list.path(),
+            r#"[{"name":"Stray","executables":[{"os":"win32","name":"a.exe"}]},
+                {"name":"Red Dead Redemption 2","executables":[{"os":"win32","name":"b.exe"}]}]"#,
+        )
+        .unwrap();
+        let catalog = super::super::Catalog::read(list.path()).unwrap();
+        let programs = [
+            vec!["reddeadredemption2".to_owned(), "stray".to_owned()],
+            vec!["notlisted".to_owned()],
+            vec!["notlisted".to_owned(), "stray".to_owned()],
+        ];
+        let names: Vec<_> = catalog
+            .named(&programs)
+            .into_iter()
+            .map(|game| game.map(|game| game.name.to_string()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                Some("Red Dead Redemption 2".to_owned()),
+                None,
+                Some("Stray".to_owned())
+            ]
+        );
     }
 }

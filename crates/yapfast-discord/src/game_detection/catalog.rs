@@ -268,25 +268,38 @@ impl Catalog {
         Ok(found)
     }
 
-    /// The listed game called by the first of these names that one is.
-    pub(super) fn named(&self, names: &[String]) -> Option<Arc<GameInfo>> {
-        if names.is_empty() {
-            return None;
-        }
-        let mut file = self.file.as_ref()?;
-        file.seek(SeekFrom::Start(0)).ok()?;
-        let mut best: Option<(usize, Arc<GameInfo>)> = None;
-        read_games(file, |game| {
-            let key = super::fallback::key(&game.name);
-            if let Some(rank) = names.iter().position(|name| *name == key)
-                && best.as_ref().is_none_or(|(old, _)| rank < *old)
-            {
-                best = Some((rank, GameInfo::of(&game)));
+    /// For each program's names, the listed game called by the first of them
+    /// that one is, from one read of the list.
+    pub(super) fn named<'a>(
+        &self,
+        programs: impl IntoIterator<Item = &'a Vec<String>>,
+    ) -> Vec<Option<Arc<GameInfo>>> {
+        let programs: Vec<_> = programs.into_iter().collect();
+        let mut best: Vec<Option<(usize, Arc<GameInfo>)>> = vec![None; programs.len()];
+        if let Some(mut file) = self.file.as_ref().filter(|_| !programs.is_empty()) {
+            let read = file
+                .seek(SeekFrom::Start(0))
+                .map_err(Into::into)
+                .and_then(|_| {
+                    read_games(file, |game| {
+                        let key = super::fallback::key(&game.name);
+                        for (names, best) in programs.iter().zip(&mut best) {
+                            if let Some(rank) = names.iter().position(|name| *name == key)
+                                && best.as_ref().is_none_or(|(old, _)| rank < *old)
+                            {
+                                *best = Some((rank, GameInfo::of(&game)));
+                            }
+                        }
+                        Ok(())
+                    })
+                });
+            if let Err(error) = read {
+                tracing::debug!(%error, "could not read the game catalogue for names");
             }
-            Ok(())
-        })
-        .ok()?;
-        best.map(|(_, game)| game)
+        }
+        best.into_iter()
+            .map(|best| best.map(|(_, game)| game))
+            .collect()
     }
 
     /// Has the rules for the file names of these paths read, all at once,
