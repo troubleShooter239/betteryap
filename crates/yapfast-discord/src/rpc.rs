@@ -451,6 +451,12 @@ fn web_address(text: &str, longest: usize) -> bool {
     text.len() <= longest && (text.starts_with("https://") || text.starts_with("http://"))
 }
 
+/// Whether a button's address is one Discord's client opens: of any scheme,
+/// such as a game's own `roblox://`, as long as it names a host.
+fn names_a_host(text: &str) -> bool {
+    url::Url::parse(text).is_ok_and(|url| url.has_host())
+}
+
 /// The media proxy's names for image addresses, as `mp:` asset keys.
 fn external_lookup(response: &Value) -> Result<Assets> {
     Ok(response
@@ -646,10 +652,7 @@ fn normalize(
                 !label.is_empty() && label.chars().count() <= 32,
                 "invalid button label"
             );
-            ensure!(
-                web_address(url, 512) || (url.len() <= 512 && url.starts_with("roblox://")),
-                "invalid button URL"
-            );
+            ensure!(url.len() <= 512 && names_a_host(url), "invalid button URL");
             labels.push(label);
             urls.push(url);
         }
@@ -821,17 +824,35 @@ mod tests {
     }
 
     #[test]
-    fn keeps_roblox_join_buttons() {
-        let url = "roblox://experiences/start?placeId=1";
-        let shown = normalize(
-            &json!({"buttons":[{"label":"Join server","url":url}]}),
-            "42",
-            "Game",
-            None,
-            &Assets::new(),
-        )
-        .unwrap();
-        assert_eq!(shown["metadata"], json!({"button_urls":[url]}));
+    fn buttons_take_any_scheme_with_a_host() {
+        let button = |url: &str| {
+            normalize(
+                &json!({"buttons":[{"label":"Join server","url":url}]}),
+                "42",
+                "Game",
+                None,
+                &Assets::new(),
+            )
+        };
+        for url in [
+            "https://example.com/a?b=c",
+            "roblox://experiences/start?placeId=1",
+            "roblox://placeId=1&launchData=x",
+            "steam://joinlobby/480/1/2",
+        ] {
+            let shown = button(url).unwrap();
+            assert_eq!(shown["metadata"], json!({"button_urls":[url]}));
+        }
+        let long = format!("roblox://{}", "a".repeat(504));
+        for url in [
+            "",
+            "example.com",
+            "file:///etc/passwd",
+            "mailto:a@b.c",
+            &long,
+        ] {
+            assert!(button(url).is_err(), "{url}");
+        }
     }
 
     #[test]
