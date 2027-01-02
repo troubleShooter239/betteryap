@@ -415,7 +415,10 @@ impl<M> Smooth<M> {
                 let over = pointer.and_then(|pointer| {
                     let rooms = self.rooms(child);
                     state.bar.rooms = rooms;
-                    Some((state.bar.under(pointer, &tracks(rooms))?, pointer))
+                    Some((
+                        state.bar.under(pointer, &tracks(rooms), at.viewport)?,
+                        pointer,
+                    ))
                 });
                 if let Some((track, pointer)) = over
                     && !shell.is_event_captured()
@@ -443,7 +446,11 @@ impl<M> Smooth<M> {
             _ => return false,
         }
         let over = pointer
-            .and_then(|pointer| state.bar.under(pointer, &tracks(state.bar.rooms)))
+            .and_then(|pointer| {
+                state
+                    .bar
+                    .under(pointer, &tracks(state.bar.rooms), at.viewport)
+            })
             .is_some();
         if state
             .bar
