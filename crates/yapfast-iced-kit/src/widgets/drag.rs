@@ -279,7 +279,9 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Splitter<'_, M> {
         _renderer: &Renderer,
     ) -> mouse::Interaction {
         let state = tree.state.downcast_ref::<SplitterState>();
-        if state.from.is_some() || cursor.is_over(self.reach(layout.bounds())) {
+        // Not while the pointer is another's, such as a held scroll bar's
+        // thumb taken past its list.
+        if state.from.is_some() || (state.pointed && cursor.is_over(self.reach(layout.bounds()))) {
             if self.horizontal {
                 mouse::Interaction::ResizingVertically
             } else {

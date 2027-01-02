@@ -119,7 +119,7 @@ and the app uses them with its one `Message`, so nothing is mapped:
   what's under it (the sidebar's channels and categories, and the people
   under a voice channel, dragged to another).
 - `widgets::Splitter`: the edge between two panels, which a drag moves:
-  a 1 px line taking the pointer 3 px either side, lit 2 px wide under
+  a 1 px line taking the pointer 2 px either side, lit 2 px wide under
   the pointer and while held, with the resize pointer; it sends the
   distance dragged, the release and a double click (the thread beside's
   width).
